@@ -29,17 +29,19 @@ Connect a suitable 868 MHz antenna before transmitting. The default configuratio
 
 ## Prepare the Raspberry Pi
 
-Enable SPI:
+Enable SPI for the RFM95W and I2C for the Bonnet OLED. The console uses
+the OLED during `--check` and normal operation.
 
 ```bash
 sudo raspi-config nonint do_spi 0
-sudo usermod -aG spi,gpio "$USER"
+sudo raspi-config nonint do_i2c 0
+sudo usermod -aG spi,i2c,gpio "$USER"
 ```
 
-Log in again or restart, then verify CE1:
+Restart the Pi, then verify both device files:
 
 ```bash
-ls -l /dev/spidev0.1
+ls -l /dev/spidev0.1 /dev/i2c-1
 ```
 
 ## Build and test
@@ -99,8 +101,26 @@ Check basic wiring, radio hardware, OLED, and buttons:
 The check runs the reset sequence, verifies SPI/CE1 communication using the
 SX1276 version register, applies the radio configuration, and checks standby
 status. The OLED then shows `RFM9x: Detected`. The buttons on GPIO5, GPIO6, and
-GPIO12 show `Ada`, `Fruit`, and `Radio`, respectively. The test runs until
+GPIO12 show `Ada`, `fruit`, and `Radio`, respectively. The test runs until
 Ctrl+C. It sends no packet and requires no peer.
+
+### Framework-dependent builds
+
+For a framework-dependent `linux-arm64` build with .NET 10 installed in
+`~/.dotnet`, set `DOTNET_ROOT_ARM64` so `./LoRaP2P.Console` can find the
+runtime. Use the actual .NET installation directory if it differs.
+[.NET environment variables](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-environment-variables#dotnet_root-dotnet_rootx86-dotnet_root_x86-dotnet_root_x64)
+
+Run this in the current shell or add it near the top of `~/.bashrc`, before
+the early return for non-interactive shells. This placement also covers
+commands run directly over SSH. Open a new SSH session after editing the file.
+
+```bash
+export DOTNET_ROOT_ARM64="$HOME/.dotnet"
+```
+
+Run `./LoRaP2P.Console --check` from the application directory to verify the
+setup. The self-contained publish above includes its own .NET runtime.
 
 ## Commands
 
