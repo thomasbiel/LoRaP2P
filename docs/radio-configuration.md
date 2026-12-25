@@ -102,7 +102,7 @@ use this Adafruit radio profile:
   "Bandwidth": "Khz500",
   "CodingRate": "FourOfFive",
   "PreambleSymbols": 16,
-  "SyncWord": 52,
+  "SyncWord": 84,
   "PayloadCrcEnabled": true,
   "ImplicitHeader": false,
   "InvertIq": false,
@@ -110,9 +110,14 @@ use this Adafruit radio profile:
 }
 ```
 
-Preamble lengths of 16 or more work on the RFM95 receiver. Waveshare-to-Adafruit
-reception is verified; Adafruit-to-Waveshare remains unverified on the tested
-E22 hardware as noted in the [validation report](radio-validation.md#remaining-mixed-board-limitation).
+`SyncWord` must be `84` (`0x54`), because the E22 uses SX1262 sync word
+`0x5444`. The raw-LoRa default `0x34` lets the RFM95 receive E22 packets due to
+cross-chip sync-word matching, but it is not accepted by the E22 receiver. The
+console rejects other frequencies, modulation parameters, preamble lengths
+below 16, disabled CRC or LDRO, implicit headers, and inverted IQ when
+`E22Compatibility` is enabled on the Adafruit board. Bidirectional mixed-board
+text delivery is verified; see the
+[validation report](radio-validation.md#bidirectional-mixed-board-result).
 
 The settings below describe the Adafruit Radio Bonnet. Compatible peers
 must share a radio profile and an application packet format. A different

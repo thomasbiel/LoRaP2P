@@ -94,6 +94,11 @@ Adafruit. The trial used the raw `send` and `receive` commands. The
 and payload so that the Adafruit console receives the original application
 payload.
 
+The historical `SyncWord` value `0x34` works for RFM95 reception of E22 packets
+because SX1276 sync-word matching is tolerant, but an E22 receiver requires the
+SX1262 sync word `0x5444`, which corresponds to SX1276 `SyncWord` `84`
+(`0x54`). The mixed-board profile therefore uses `84` in both directions.
+
 ## UART and radio payloads
 
 The Waveshare driver wraps one application packet in a COBS frame with a
@@ -158,9 +163,9 @@ confirmed every field:
   `00 06 04 70 69 6E 67 00` with key `0000` produced
   `2C 12 B2 13 00 00 00 08 12 14 16 62 7B 7C 75 12`.
 
-The matched Adafruit receive profile was 868.125 MHz, SF11, BW500, CR 4/5,
-sync word `0x34`, payload CRC on, explicit header, normal IQ, preamble 16 (64
-also works), and `LowDataRateOptimize` enabled.
+The matched Adafruit mixed-board profile is 868.125 MHz, SF11, BW500, CR 4/5,
+sync word `84` (`0x54`), payload CRC on, explicit header, normal IQ, preamble
+16 or more, and `LowDataRateOptimize` enabled.
 
 ### Host compatibility implementation
 
@@ -174,30 +179,34 @@ the console and P2P layer. On the Waveshare side the temporary profile now
 also writes `Address`, `NetworkId`, and `EncryptionKey` (registers `0x00` to
 `0x02` and `0x07`/`0x08`).
 
-Hardware result on the two test Pis:
+## Bidirectional mixed-board result
 
-- Waveshare to Adafruit works in both directions of the console interface:
-  `send text ping` from the Waveshare console produced `RxDone: 70696E67`
-  on the Adafruit console with valid CRC, RSSI −39 dBm, SNR 8.50 dB.
+The sync-word cause of the earlier one-way failure was isolated by a code-driven
+scan. The E22 air-rate code `011` (4.8 kbps) maps to SF8/BW250 and allowed a
+49-value sync-word scan with short frames. The E22 emitted its UART payload
+for the contiguous SX1276 sync-word block `0x51` through `0x57`; the matching
+value is `0x54`. The E22 receiver expects the SX1262 sync word `0x5444`
+(equivalent to SX1276 `SyncWord` `84`). SX1276 `0x34` had only worked for
+RFM95 reception of E22 packets because the SX1276 sync matcher is tolerant and
+shares a nibble with `0x5444`; the E22 receiver rejected RFM95 TX with `0x34`.
+Replaying the same over-the-air bytes with `SyncWord` `84` immediately produced
+E22 UART output, and the original 2.4 kbps profile works bidirectionally.
+
+Hardware result on the two test Pis with `SyncWord` `84`:
+
+- Waveshare to Adafruit: `send text ping` from the Waveshare console produced
+  `RxDone: 70696E67` on the Adafruit console with valid CRC, RSSI −39 dBm,
+  SNR 8.50 dB.
+- Adafruit to Waveshare: `send text ping` from the Adafruit console produced
+  `Waveshare UART packet: 70696E67` on the Waveshare console.
 - With `E22Compatibility.EncryptionKey` set to `0x1234` on both sides,
-  `send text hallo` produced `RxDone: 68616C6C6F` with valid CRC and SNR
-  8.25 dB.
+  Waveshare `send text hallo` produced `RxDone: 68616C6C6F` on Adafruit, and
+  Adafruit `send text ping` produced `Waveshare UART packet: 70696E67`.
 
-### Remaining mixed-board limitation
-
-Adafruit-to-Waveshare application delivery was not observed on the tested E22
-module. The RFM95 transmission was present at the E22 (the E22 ambient-noise
-RSSI register changed during the transmission), and the console reported
-`TxDone`, but the E22 did not emit received bytes on its UART or update its
-last-packet RSSI. This happened even when the RFM95 replayed an exact
-over-the-air frame previously captured from that E22, with matching key,
-network ID, address, SF11/BW500, CR 4/5, preamble lengths 8 through 64, both
-LDRO and CRC combinations, normal and inverted IQ, and frequency offsets of
-±100 kHz. Configuration reloads, a deep-sleep cycle, and a Pi reboot did not
-change the result, while E22 to RFM95 transmission continued to work. The
-reverse path, including mixed-board P2P ACKs, therefore requires further
-hardware investigation.
+The Adafruit console validates the mixed-board radio profile when
+`E22Compatibility` is present and rejects a missing `SyncWord` `84` or other
+mismatched profile values before opening the radio.
 
 Use the [two-device P2P acceptance plan](p2p/test-and-operations.md#6-hardware-acceptance-with-two-devices)
 for a compatible pair. The compatibility validation passed the Release build,
-148 hardware-free NUnit tests, and the self-contained `linux-arm64` publish.
+156 hardware-free NUnit tests, and the self-contained `linux-arm64` publish.

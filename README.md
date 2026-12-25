@@ -116,19 +116,27 @@ is supported by the Adafruit console through the optional top-level
     "Address": 0,
     "EncryptionKey": 0
   },
+  "FrequencyHertz": 868125000,
   "SpreadingFactor": "Sf11",
   "Bandwidth": "Khz500",
-  "LowDataRateOptimize": true,
-  "PreambleSymbols": 16
+  "CodingRate": "FourOfFive",
+  "PreambleSymbols": 16,
+  "SyncWord": 84,
+  "PayloadCrcEnabled": true,
+  "ImplicitHeader": false,
+  "InvertIq": false,
+  "LowDataRateOptimize": true
 }
 ```
 
-Use the remaining Adafruit defaults (868.125 MHz, CR 4/5, sync word `0x34`,
-payload CRC on, explicit header, normal IQ). The Waveshare side takes the
-same `E22Compatibility` object and writes it into the temporary E22 profile.
-Waveshare-to-Adafruit text delivery is verified with keys `0` and `0x1234`;
-Adafruit-to-Waveshare reception remains unverified on the tested E22 hardware.
-See the [validation report](docs/radio-validation.md#remaining-mixed-board-limitation).
+`SyncWord` must be `84` (`0x54`). The E22-900T22S uses SX1262 sync word
+`0x5444`, which corresponds to SX1276 sync word `0x54`. The usual raw-LoRa
+value `0x34` can receive E22 transmissions on the RFM95, but the E22 ignores
+RFM95 transmissions using `0x34`. The console validates this profile when
+`E22Compatibility` is enabled. The Waveshare side takes the same
+`E22Compatibility` object and writes it into the temporary E22 profile.
+Bidirectional Waveshare-to-Adafruit text delivery is verified with keys `0`
+and `0x1234`; see the [validation report](docs/radio-validation.md#bidirectional-mixed-board-result).
 
 `probe` tests the Waveshare UART. `probe --model --firmware` reads both the
 module model and firmware version. `status` shows

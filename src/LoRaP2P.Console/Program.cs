@@ -65,6 +65,10 @@ internal static class Program
 
             var configuration = settings.RadioBonnet ?? throw new JsonException("Missing Radio Bonnet configuration.");
             configuration.Validate();
+            if (settings.E22Compatibility is not null)
+            {
+                E22InteropProfile.Validate(configuration);
+            }
 
             if (options.Check)
             {
