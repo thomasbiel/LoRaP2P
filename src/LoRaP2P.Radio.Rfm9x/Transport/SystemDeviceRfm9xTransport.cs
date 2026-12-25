@@ -136,14 +136,22 @@ public sealed class SystemDeviceRfm9xTransport : IRfm9xRegisterTransport
         }
 
         this.disposed = true;
-        if (this.dio0EventsEnabled)
+        try
         {
-            this.gpioController.UnregisterCallbackForPinValueChangedEvent(this.dio0Pin, this.HandleDio0RisingEdge);
+            // Closing the controller releases the event line with its callback still registered.
+            this.gpioController.Dispose();
         }
-
-        this.gpioController.Dispose();
-        this.spiDevice.Dispose();
-        this.dio0Signal.Dispose();
+        finally
+        {
+            try
+            {
+                this.spiDevice.Dispose();
+            }
+            finally
+            {
+                this.dio0Signal.Dispose();
+            }
+        }
     }
 
     private static void ValidateAddress(byte address)

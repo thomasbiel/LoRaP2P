@@ -1,6 +1,7 @@
 using LoRaP2P.Console.Commands;
 using LoRaP2P.Protocol;
 using LoRaP2P.Protocol.Frames;
+using LoRaP2P.Radio;
 using LoRaP2P.Radio.Rfm9x;
 
 namespace LoRaP2P.Console.Tests;
@@ -104,6 +105,16 @@ internal sealed class ConsoleCommandParserTests : IAsyncDisposable
         Assert.That(this.radio.ReceiveTimeout, Is.EqualTo(TimeSpan.FromSeconds(2.5)));
         Assert.That(this.output.ToString(), Does.Contain("Receive timeout."));
         Assert.That(this.error.ToString(), Is.Empty);
+    }
+
+    [Test]
+    public async Task ParseAndExecuteAsync_Receive_ShowsRssiWithoutCrcOrSnr()
+    {
+        this.radio.QueueReceivedPacket(new ReceivedPacket([0x21], null, -71, null));
+
+        await this.ExecuteAsync("receive 2");
+
+        Assert.That(this.output.ToString().TrimEnd(), Is.EqualTo("Waveshare UART packet: 21 | RSSI -71 dBm"));
     }
 
     [Test]
@@ -228,8 +239,9 @@ internal sealed class ConsoleCommandParserTests : IAsyncDisposable
         });
     }
 
-    [Test]
-    public async Task ParseAndExecuteAsync_Listen_WritesReceivedDataUntilCanceled()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ParseAndExecuteAsync_Listen_WritesReceivedDataUntilCanceled(bool hasSnr)
     {
         using CancellationTokenSource cancellation = new();
         var frame = P2pFrame.CreateData(
@@ -238,12 +250,15 @@ internal sealed class ConsoleCommandParserTests : IAsyncDisposable
             7,
             "hello"u8);
         this.radio.QueueReceivedPacket(
-            new ReceivedPacket(P2pFrameCodec.Encode(frame), true, -70, 4.5),
+            new ReceivedPacket(P2pFrameCodec.Encode(frame), hasSnr ? true : null, -70, hasSnr ? 4.5 : null),
             cancellation.Cancel);
 
         await Assert.CatchAsync<OperationCanceledException>(
             async () => await this.parser.ParseAndExecuteAsync("listen", this.context, cancellation.Token));
-        Assert.That(this.output.ToString(), Does.Contain("P2P Rx from 2: sequence 7"));
+        var output = this.output.ToString();
+        Assert.That(output, Does.Contain("P2P Rx from 2: sequence 7"));
+        Assert.That(output, Does.Contain(" | RSSI -70 dBm"));
+        Assert.That(output.Contains(" | SNR ", StringComparison.Ordinal), Is.EqualTo(hasSnr));
         Assert.That(
             ReadSessionText(Directory.GetFiles(this.sessionsPath, "*.jsonl").Single()),
             Does.Contain("\"direction\":\"incoming\""));

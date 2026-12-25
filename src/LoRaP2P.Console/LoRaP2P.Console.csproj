@@ -6,7 +6,9 @@
   <ItemGroup>
     <ProjectReference Include="..\LoRaP2P.Display.RadioBonnet\LoRaP2P.Display.RadioBonnet.csproj" />
     <ProjectReference Include="..\LoRaP2P.Protocol\LoRaP2P.Protocol.csproj" />
+    <ProjectReference Include="..\LoRaP2P.Radio\LoRaP2P.Radio.csproj" />
     <ProjectReference Include="..\LoRaP2P.Radio.Rfm9x\LoRaP2P.Radio.Rfm9x.csproj" />
+    <ProjectReference Include="..\LoRaP2P.Radio.Waveshare\LoRaP2P.Radio.Waveshare.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -8,6 +8,7 @@ internal sealed class ConsoleCommandParser : IDisposable
     private static readonly Type[] VerbTypes =
     [
         typeof(BroadcastVerb),
+        typeof(CadVerb),
         typeof(ConfigureVerb),
         typeof(ExitVerb),
         typeof(ExportChatVerb),

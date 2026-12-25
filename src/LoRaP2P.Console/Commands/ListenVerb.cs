@@ -33,10 +33,11 @@ internal sealed class ListenVerb : IConsoleVerb
             }
 
             var textOutput = text is null ? string.Empty : $" | text: {JsonSerializer.Serialize(text)}";
+            var rssiOutput = message.RssiDbm is { } rssi ? $" | RSSI {rssi} dBm" : string.Empty;
+            var snrOutput = message.SnrDb is { } snr ? $" | SNR {snr:F2} dB" : string.Empty;
             context.Output.WriteLine(
                 $"P2P Rx from {message.Sender}: sequence {message.SequenceNumber}, "
-                + $"{message.Payload.Length} bytes, hex: {payload}{textOutput} | "
-                + $"RSSI {message.RssiDbm} dBm | SNR {message.SnrDb:F2} dB");
+                + $"{message.Payload.Length} bytes, hex: {payload}{textOutput}{rssiOutput}{snrOutput}");
         }
 
         context.P2p.Node.DataReceived += WriteMessage;

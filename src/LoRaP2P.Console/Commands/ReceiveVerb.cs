@@ -18,10 +18,14 @@ internal sealed class ReceiveVerb : IConsoleVerb
             return CommandOutcome.Continue;
         }
 
-        await context.Output.WriteLineAsync(
-            $"RxDone: {Convert.ToHexString(packet.Payload)} | CRC {(packet.IsCrcValid ? "valid" : "invalid")} | "
-            + $"RSSI {packet.PacketRssiDbm} dBm | SNR {packet.PacketSnrDb:F2} dB");
-        
+        var hex = Convert.ToHexString(packet.Payload);
+        var status = packet.IsCrcValid is { } crc
+            ? $"RxDone: {hex} | CRC {(crc ? "valid" : "invalid")}"
+            : $"Waveshare UART packet: {hex}";
+        var rssiOutput = packet.PacketRssiDbm is { } rssi ? $" | RSSI {rssi} dBm" : string.Empty;
+        var snrOutput = packet.PacketSnrDb is { } snr ? $" | SNR {snr:F2} dB" : string.Empty;
+        await context.Output.WriteLineAsync(status + rssiOutput + snrOutput);
+
         return CommandOutcome.Continue;
     }
 }

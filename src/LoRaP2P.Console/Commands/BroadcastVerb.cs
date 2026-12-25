@@ -18,9 +18,10 @@ internal sealed class BroadcastVerb : IConsoleVerb
         var payload = CommandPayloadParser.ParseText(this.Format, this.PayloadParts);
         await context.Output.WriteLineAsync("WARNING: P2P payload is not authenticated or encrypted.");
         var result = await context.P2p.BroadcastAsync(payload, this.Format, cancellationToken);
-        await context.Output.WriteLineAsync(
-            $"Broadcast TxDone: sequence {result.SequenceNumber}, {payload.Length} bytes, "
-            + $"time-on-air {result.TimeOnAir.TotalMilliseconds:F1} ms; no ACK expected.");
+        var status = result.TimeOnAir is { } airtime
+            ? $"Broadcast TxDone: sequence {result.SequenceNumber}, {payload.Length} bytes, time-on-air {airtime.TotalMilliseconds:F1} ms"
+            : $"Broadcast UART write complete: sequence {result.SequenceNumber}, {payload.Length} payload bytes";
+        await context.Output.WriteLineAsync($"{status}; no ACK expected.");
         return CommandOutcome.Continue;
     }
 }

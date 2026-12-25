@@ -3,16 +3,16 @@ namespace LoRaP2P.Radio.Rfm9x.Tests;
 public sealed class Rfm9xFrequencyTests
 {
     [Test]
-    public void DefaultConfigurationUsesGermanBand54Profile()
+    public void DefaultConfigurationUsesGermanBand48Profile()
     {
         var configuration = new RadioConfiguration();
 
         Assert.Multiple(() =>
         {
-            Assert.That(configuration.FrequencyHertz, Is.EqualTo(869_525_000));
+            Assert.That(configuration.FrequencyHertz, Is.EqualTo(868_125_000));
             Assert.That(configuration.Bandwidth, Is.EqualTo(SignalBandwidth.Khz125));
             Assert.That(configuration.OutputPowerDbm, Is.EqualTo(14));
-            Assert.That(configuration.DutyCycle, Is.EqualTo(0.1));
+            Assert.That(configuration.DutyCycle, Is.EqualTo(0.01));
         });
     }
 
@@ -37,6 +37,22 @@ public sealed class Rfm9xFrequencyTests
         var timeOnAir = Rfm9xTimeOnAir.Calculate(16, configuration);
 
         Assert.That(timeOnAir.TotalMilliseconds, Is.InRange(51.4, 51.5));
+    }
+
+    [TestCase(false, 144.384)]
+    [TestCase(true, 164.864)]
+    public void TimeOnAirUsesLowDataRateOptimization(bool enable, double expectedMilliseconds)
+    {
+        var configuration = new RadioConfiguration
+        {
+            SpreadingFactor = SpreadingFactor.Sf11,
+            Bandwidth = SignalBandwidth.Khz500,
+            LowDataRateOptimize = enable
+        };
+
+        var timeOnAir = Rfm9xTimeOnAir.Calculate(16, configuration);
+
+        Assert.That(timeOnAir.TotalMilliseconds, Is.EqualTo(expectedMilliseconds).Within(0.001));
     }
 
     [Test]

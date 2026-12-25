@@ -3,7 +3,7 @@
 This file documents all radio configuration settings. The included
 [`appsettings.json`](../src/LoRaP2P.Console/appsettings.json) is preconfigured
 for an Adafruit RFM95W Radio Bonnet on a Raspberry Pi and Raw LoRa at
-869.525 MHz.
+868.125 MHz.
 
 > This configuration is not an automatic compliance check. In particular, the
 > application does not validate whether frequency, occupied bandwidth, antenna
@@ -14,11 +14,17 @@ for an Adafruit RFM95W Radio Bonnet on a Raspberry Pi and Raw LoRa at
 
 ```json
 {
+  "Hat": "AdafruitRadioBonnet",
+  "Waveshare": {
+    "PortName": "/dev/serial0",
+    "OutputPowerDbm": 10,
+    "PacketRssiEnabled": true
+  },
   "SpiBusId": 0,
   "ChipSelectLine": 1,
   "ResetPin": 25,
   "Dio0Pin": 22,
-  "FrequencyHertz": 869525000,
+  "FrequencyHertz": 868125000,
   "SpreadingFactor": "Sf7",
   "Bandwidth": "Khz125",
   "CodingRate": "FourOfFive",
@@ -28,12 +34,88 @@ for an Adafruit RFM95W Radio Bonnet on a Raspberry Pi and Raw LoRa at
   "PayloadCrcEnabled": true,
   "ImplicitHeader": false,
   "InvertIq": false,
-  "DutyCycle": 0.1,
+  "LowDataRateOptimize": false,
+  "DutyCycle": 0.01,
   "OperationTimeout": "00:00:05"
 }
 ```
 
-All communicating devices must use the same radio profile. A different
+Set `Hat` to `AdafruitRadioBonnet` (the default) to use the top-level
+radio settings. Set it to `WaveshareSx1262` to use the `Waveshare`
+object. See the [Waveshare setup and profile](../README.md#waveshare-sx1262-868m-lora-hat).
+
+### Waveshare UART settings
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `Waveshare.PortName` | `/dev/serial0` | Linux UART device for the HAT. The console opens it at 9600 8N1. |
+| `Waveshare.OutputPowerDbm` | `10` | Module output power. The supported values are 10 and 13 dBm. |
+| `Waveshare.PacketRssiEnabled` | `true` | Display the packet RSSI reported by the receiving E22. |
+
+On normal startup the console writes and verifies a temporary profile with
+address, network ID, channel 18 at 868.125 MHz, a 2.4 kbps air rate, 240-byte
+module packets, transparent mode, LBT, and the module key. With packet RSSI
+enabled, the firmware appends one RSSI byte to the UART output for each
+received radio packet. The driver consumes that byte after the COBS frame and
+converts it to dBm by subtracting 256. See the
+[recorded diagnostics](radio-validation.md#waveshare-module-and-packet-rssi)
+for the register readbacks.
+
+### E22 compatibility settings
+
+The optional top-level `E22Compatibility` object applies to both boards. On
+`WaveshareSx1262` it sets the E22 module registers `0x00` to `0x02` and the
+write-only key registers `0x07`/`0x08`. On `AdafruitRadioBonnet` it enables
+`E22CompatibilityRadio`, which converts between raw LoRa and the COBS plus E22
+wire format used by the Waveshare console. Omitting the object leaves the
+Adafruit console in raw LoRa mode.
+
+```json
+{
+  "Hat": "AdafruitRadioBonnet",
+  "E22Compatibility": {
+    "NetworkId": 0,
+    "Address": 0,
+    "EncryptionKey": 0
+  }
+}
+```
+
+| Setting | Default | Validity | Meaning |
+| --- | ---: | --- | --- |
+| `E22Compatibility.NetworkId` | `0` | Integer 0 to 255 | E22 `NETID` (register `0x02`). |
+| `E22Compatibility.Address` | `0` | Integer 0 to 65535 | E22 16-bit address `ADDH:ADDL` (registers `0x00`/`0x01`). |
+| `E22Compatibility.EncryptionKey` | `0` | Integer 0 to 65535 | E22 16-bit module key `CRYPT_H:CRYPT_L`. Key `0` is not plaintext: the E22 still applies header framing and mask `0x12`. |
+
+The key and header are only radio framing/obfuscation, not authentication or
+encryption. Do not use them as a security mechanism. The
+[over-the-air format](radio-validation.md#e22-over-the-air-format) documents
+the exact transform.
+
+For a mixed-board link, set the same `E22Compatibility` values on both Pis and
+use this Adafruit radio profile:
+
+```json
+{
+  "FrequencyHertz": 868125000,
+  "SpreadingFactor": "Sf11",
+  "Bandwidth": "Khz500",
+  "CodingRate": "FourOfFive",
+  "PreambleSymbols": 16,
+  "SyncWord": 52,
+  "PayloadCrcEnabled": true,
+  "ImplicitHeader": false,
+  "InvertIq": false,
+  "LowDataRateOptimize": true
+}
+```
+
+Preamble lengths of 16 or more work on the RFM95 receiver. Waveshare-to-Adafruit
+reception is verified; Adafruit-to-Waveshare remains unverified on the tested
+E22 hardware as noted in the [validation report](radio-validation.md#remaining-mixed-board-limitation).
+
+The settings below describe the Adafruit Radio Bonnet. Compatible peers
+must share a radio profile and an application packet format. A different
 frequency, modulation parameter, sync word, header mode, CRC setting, or IQ
 setting will typically prevent frames from being received or cause them to be
 discarded as invalid.
@@ -58,14 +140,14 @@ line.
 
 ### `FrequencyHertz`
 
-- Default: `869525000` Hz, or 869.525 MHz.
+- Default: `868125000` Hz, or 868.125 MHz.
 - Range accepted by the application: 863 to 870 MHz inclusive.
 - Sets the LoRa signal's center frequency.
 
 The range check alone does not mean that every center frequency is permitted
 with every bandwidth and duty cycle. The complete occupied signal must remain
 within an appropriate allocation. With 125 kHz bandwidth, a signal centered at
-869.525 MHz occupies approximately 869.4625 to 869.5875 MHz.
+868.125 MHz occupies approximately 868.0625 to 868.1875 MHz.
 
 ### `SpreadingFactor`
 
@@ -104,6 +186,13 @@ Allowed values:
 
 More redundancy, such as `FourOfEight`, improves error-correction capability,
 but increases time-on-air and reduces payload throughput.
+
+### `LowDataRateOptimize`
+
+When set to `true`, enables LoRa low data rate optimization at any symbol
+duration. With `false` or when omitted, it is enabled automatically for
+symbols longer than 16 ms. The transmitter and receiver must use the same
+setting on air. The time-on-air calculation uses the effective setting.
 
 ### `OutputPowerDbm`
 
@@ -205,9 +294,10 @@ communication normally uses `false` on both sides.
 - Default: five seconds in .NET `TimeSpan` format `00:00:05`.
 - Must be greater than zero.
 
-During transmission, the timeout limits the wait for the local `TxDone` signal
-through DIO0. It does not confirm reception by a peer. Receive commands and P2P
-ACKs have their own timeouts.
+The RFM9x driver applies this timeout separately to the CAD phase and to the
+wait for the local `TxDone` signal through DIO0. `TxDone` confirms local
+transmission completion. Receive commands and P2P ACKs have their own
+timeouts.
 
 ## 5. Duty Cycle
 
@@ -215,8 +305,7 @@ ACKs have their own timeouts.
 
 `DutyCycle` is a dimensionless fraction:
 
-- Default: `0.1`, or 10% in German band 54 at
-  869.4–869.65 MHz.
+- Default: `0.01`, or 1% in German band 48 at 868.0–868.6 MHz.
 
 | JSON value | Percent |
 | ---: | ---: |
@@ -243,10 +332,9 @@ After each transmission, the driver calculates the required transmission pause:
 Transmission pause = Time-on-Air × (1 / DutyCycle - 1)
 ```
 
-With the default setting `DutyCycle = 0.1`, 400 ms of transmission time is
-followed by a 3.6-second pause. With `DutyCycle = 0.01`, it would be 39.6
-seconds. The next local transmission waits automatically until the calculated
-time.
+With the default setting `DutyCycle = 0.01`, 400 ms of transmission time is
+followed by a 39.6-second pause. The next local transmission waits
+automatically until the calculated time.
 
 This limit applies to all local transmissions:
 
@@ -293,56 +381,41 @@ The intermediate ranges are not approved as general fallback frequencies in
 this simplified table. They may be assigned to other applications or
 conditions.
 
-### Default Configuration for Germany: 869.4–869.65 MHz
+### Default Configuration for Germany (868.0–868.6 MHz)
 
 In Germany, the **Vfg. 91/2025** general allocation of the Federal Network
 Agency has applied since November 2025. Among other things, it replaces the
 former Vfg. 133/2019 and is limited until December 31, 2035.
 
-Band 54 of Vfg. 91/2025 specifies the following for 869.4–869.65 MHz:
+Band 48 of Vfg. 91/2025 specifies the following for 868.0–868.6 MHz:
 
 | Feature | Condition |
 | --- | --- |
 | Device category | Short-range devices for non-specific applications |
-| maximum transmit power | 500 mW ERP |
+| maximum transmit power | 25 mW ERP |
 | channel access | appropriate spectrum access and interference mitigation techniques |
-| alternative to the channel access method | duty cycle ≤ 10% |
+| alternative to the channel access method | duty cycle ≤ 1% |
 
-The definition of this device category explicitly names general data
-transmission as a typical use. Raw LoRa P2P can therefore generally operate
-under band 54, provided that all technical conditions are met.
-
-LoRaP2P currently implements no qualified spectrum access or interference
-mitigation method. For the current implementation, the explicitly named
-alternative `DutyCycle = 0.1` is therefore applicable.
-
-The default configuration uses the existing 125 kHz profile:
+The default configuration uses the duty-cycle option in band 48 with a
+125 kHz profile. [Federal Network Agency, Vfg. 91/2025](https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/vfg91_2025.pdf?__blob=publicationFile&v=3#page=17)
 
 ```json
 {
-  "FrequencyHertz": 869525000,
+  "FrequencyHertz": 868125000,
   "Bandwidth": "Khz125",
   "OutputPowerDbm": 14,
-  "DutyCycle": 0.1
+  "DutyCycle": 0.01
 }
 ```
 
-The 125 kHz signal centered at 869.525 MHz occupies approximately
-869.4625–869.5875 MHz and is therefore within the allocated sub-band. 500 mW
-ERP is an upper limit, not a required transmit power. The default still
-operates the RFM95 output at 14 dBm, or approximately 25 mW before accounting
-for antenna and losses. Up to 17 dBm, or approximately 50 mW, can be
-configured.
-
-Changing from 1% to 10% reduces the required pause from 99 times to 9 times
-time-on-air. With the SF7/BW125/CR-4/5 profile unchanged, this increases the
-long-term maximum payload throughput from approximately 6.1 bytes/s to 60.8
-bytes/s. The instantaneous physical data rate does not change.
+The default RFM95 output is 14 dBm, or approximately 25 mW before antenna gain
+and losses. Check the effective radiated power (ERP) of the complete setup
+against the 25 mW limit.
 
 The following also remains important:
 
-- The entire transmission must remain within the sub-band; BW500 is too wide
-  for this.
+- The entire transmission must remain within the sub-band. BW500 centered at
+  868.125 MHz extends below the lower band edge.
 - Antenna gain and losses must be included in the ERP calculation.
 - Data, ACKs, retries, and broadcasts each count toward the transmitting
   device's duty cycle.
@@ -362,10 +435,14 @@ limit. This is not a general authorization for continuous operation. The method
 must meet the requirements of the relevant harmonized standard and the specific
 allocation.
 
-LoRaP2P currently implements no LBT/AFA. Merely listening with
-`ReceiveSingleAsync` is not a standards-compliant LBT method. Therefore, the
-duty cycle must not be increased on the grounds that the application can in
-principle receive.
+The Adafruit driver uses CAD to detect LoRa preambles before transmitting.
+It retries with a 20–100 ms random delay when it detects activity and stops
+at `OperationTimeout`. The Waveshare profile enables the module firmware's LBT.
+The firmware can transmit after waiting two seconds even if the channel
+remains busy. Both drivers continue to apply their duty-cycle pacing. These
+checks do not qualify the system for an alternative to the duty-cycle limits.
+[Semtech SX1276 datasheet](https://core-electronics.com.au/attachments/localcontent/SX1276_Datasheet_52573f9f913.pdf#page=44) ·
+[Waveshare register description](https://www.waveshare.com/wiki/LoRa-HAT-Reg)
 
 ### National Review
 

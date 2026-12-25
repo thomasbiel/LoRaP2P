@@ -1,6 +1,6 @@
 # LoRaP2P Console
 
-.NET 10 Raw LoRa PoC for Raspberry Pi 3B+ and Adafruit RFM95W Radio Bonnet. The project ports basic RFM9x register control to `System.Device.Gpio` and provides a testable foundation for a future LoRaWAN Class A client.
+.NET 10 LoRa P2P console for Raspberry Pi. It supports the Adafruit RFM95W Radio Bonnet over SPI and the Waveshare SX1262 868M LoRa HAT over GPIO UART.
 
 > The current implementation is Raw LoRa, not LoRaWAN. `TxDone` only confirms that the RFM95 has completed transmission.
 
@@ -14,7 +14,18 @@ The complete product concept is in [docs/PRD.md](docs/PRD.md).
 The P2P expansion is specified in
 [docs/p2p/README.md](docs/p2p/README.md).
 
-## Hardware
+## Select the radio board
+
+Set `Hat` in the published `appsettings.json` or in the file supplied through
+`--config`. See the [hardware validation report](docs/radio-validation.md)
+for the tested modules, receive profiles, and results.
+
+| Board | `Hat` value | Connection |
+| --- | --- | --- |
+| Adafruit RFM95W Radio Bonnet | `AdafruitRadioBonnet` (default) | SPI0/CE1, I²C OLED, GPIO buttons |
+| Waveshare SX1262 868M LoRa HAT | `WaveshareSx1262` | GPIO UART and GPIO mode selection |
+
+### Adafruit Radio Bonnet
 
 | Bonnet signal | Raspberry Pi |
 | --- | --- |
@@ -25,9 +36,9 @@ The P2P expansion is specified in
 | DIO1 | BCM GPIO23, not used |
 | DIO2 | BCM GPIO24, not used |
 
-Connect a suitable 868 MHz antenna before transmitting. The default configuration is intended for Germany/EU868.
+Connect a suitable 868 MHz antenna before transmitting. Both board profiles default to 868.125 MHz. The Adafruit profile uses a 1% duty cycle for this German EU868 sub-band.
 
-## Prepare the Raspberry Pi
+#### Prepare the Raspberry Pi for the Bonnet
 
 Enable SPI for the RFM95W and I2C for the Bonnet OLED. The console uses
 the OLED during `--check` and normal operation.
@@ -43,6 +54,91 @@ Restart the Pi, then verify both device files:
 ```bash
 ls -l /dev/spidev0.1 /dev/i2c-1
 ```
+
+### Waveshare SX1262 868M LoRa HAT
+
+With the Pi powered off, set the HAT's UART selection jumpers to **B** and
+remove **both M0 and M1 jumpers**. The console controls the mode from BCM
+GPIO22 and GPIO27. Attach the 868 MHz antenna. In `sudo raspi-config`,
+open **Interface Options → Serial Port**, disable the serial login shell
+and enable the serial hardware. Add the user to the device groups and reboot.
+
+```bash
+sudo usermod -aG dialout,gpio "$USER"
+```
+
+Set the values below in the radio configuration. Omit the `Waveshare`
+object to use the defaults.
+
+```json
+{
+  "Hat": "WaveshareSx1262",
+  "Waveshare": {
+    "PortName": "/dev/serial0",
+    "OutputPowerDbm": 10,
+    "PacketRssiEnabled": true
+  }
+}
+```
+
+Run `./LoRaP2P.Console --check` to read the current channel over UART. The
+check exits after the register read. On a normal start the console applies
+a temporary profile with 868.125 MHz, 2.4 kbps air rate, 9600 8N1 UART,
+240-byte module packets, transparent mode, and firmware Listen Before Talk
+(LBT). The `Waveshare` settings
+allow 10 or 13 dBm. The console estimates a conservative delay between
+transmissions for the 1% duty-cycle rule. Ensure the antenna and output
+power meet the applicable ERP limit.
+[Waveshare setup](https://www.waveshare.com/wiki/SX1262_868M_LoRa_HAT) ·
+[German SRD allocation](https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Frequenzen/Allgemeinzuteilungen/_DL/vfg91_2025.pdf?__blob=publicationFile&v=3#page=17)
+
+On two Waveshare nodes running LoRaP2P, start with `receive 60` on one and
+`send text ping` on the other. The UART backend frames the byte stream so
+that it can recover individual packets. It supports `send`, `receive`,
+`listen`, `send-to`, and `broadcast`. The limit is 236 payload bytes for
+`send` and 224 application bytes for P2P after its 12-byte header. Both
+modules need matching network IDs and module key settings. UART writes do
+not confirm radio transmission. Use a matching P2P ACK to verify delivery.
+The Waveshare console adds four seconds to the configured P2P ACK timeout
+for possible LBT delays on the outgoing data and the returning ACK.
+
+The E22-900T22S always adds an 8-byte header and XOR obfuscation over the air,
+even with key `0`. The reverse-engineered
+[E22 over-the-air format](docs/radio-validation.md#e22-over-the-air-format)
+is supported by the Adafruit console through the optional top-level
+`E22Compatibility` object. Set the same values on both Pis:
+
+```json
+{
+  "Hat": "AdafruitRadioBonnet",
+  "E22Compatibility": {
+    "NetworkId": 0,
+    "Address": 0,
+    "EncryptionKey": 0
+  },
+  "SpreadingFactor": "Sf11",
+  "Bandwidth": "Khz500",
+  "LowDataRateOptimize": true,
+  "PreambleSymbols": 16
+}
+```
+
+Use the remaining Adafruit defaults (868.125 MHz, CR 4/5, sync word `0x34`,
+payload CRC on, explicit header, normal IQ). The Waveshare side takes the
+same `E22Compatibility` object and writes it into the temporary E22 profile.
+Waveshare-to-Adafruit text delivery is verified with keys `0` and `0x1234`;
+Adafruit-to-Waveshare reception remains unverified on the tested E22 hardware.
+See the [validation report](docs/radio-validation.md#remaining-mixed-board-limitation).
+
+`probe` tests the Waveshare UART. `probe --model --firmware` reads both the
+module model and firmware version. `status` shows
+the configured profile. By default, `receive`, `listen`, and `peers`
+show the packet RSSI reported by the receiving module. Set
+`Waveshare.PacketRssiEnabled` to `false` to disable this reporting.
+`reset` reapplies the profile and `register dump` reads module registers
+`0x00` through `0x06`. Edit the `Waveshare` object and restart to change
+its UART port, power, or packet RSSI setting. The interactive `configure`
+command applies to the Radio Bonnet.
 
 ## Build and test
 
@@ -92,13 +188,13 @@ Alternative P2P configuration:
 ./LoRaP2P.Console --peer-config /var/lib/lorap2p/p2p.json
 ```
 
-Check basic wiring, radio hardware, OLED, and buttons:
+Check the selected radio board:
 
 ```bash
 ./LoRaP2P.Console --check
 ```
 
-The check runs the reset sequence, verifies SPI/CE1 communication using the
+For the Adafruit Bonnet, the check runs the reset sequence, verifies SPI/CE1 communication using the
 SX1276 version register, applies the radio configuration, and checks standby
 status. The OLED then shows `RFM9x: Detected`. The buttons on GPIO5, GPIO6, and
 GPIO12 show `Ada`, `fruit`, and `Radio`, respectively. The test runs until
@@ -126,9 +222,12 @@ setup. The self-contained publish above includes its own .NET runtime.
 
 ```text
 probe
+probe --model
+probe --firmware
+cad 5
 status
 reset
-configure frequency 869.525
+configure frequency 868.125
 configure sf 7
 configure bandwidth 125
 configure power 14
@@ -150,9 +249,16 @@ export-chat /home/pi/LoRaP2P/sessions/session.jsonl /home/pi/chat.html
 quit
 ```
 
+The Adafruit driver checks for LoRa preambles with Channel Activity Detection
+(CAD) before each transmission. If it detects activity, it pauses briefly and
+scans again. A timeout ends the send attempt. Both drivers continue to apply
+their duty-cycle pacing. The Adafruit receiver stays active until `receive`
+gets one packet or reaches the requested timeout. `cad 5` counts scans and
+preamble detections at the current Adafruit settings for five seconds.
+
 With a single Bonnet, SPI, registers, modem configuration, FIFO, and `TxDone`
-can be checked. A second compatible RFM9x transceiver with an identical radio
-profile is required for a real reception test.
+can be checked. Use a second compatible Raw LoRa transceiver with a matching
+profile to verify application payload delivery.
 
 ## Raw LoRa P2P
 
@@ -225,7 +331,9 @@ src/LoRaP2P.Console             Configuration and application composition
 src/LoRaP2P.Display.RadioBonnet Shared SSD1306 driver, font, and text layout
 src/LoRaP2P.SpeechDisplay       ALSA microphone, Vosk, and scrolling OLED output
 src/LoRaP2P.Protocol             P2P frames, ACKs, retries, peers, and statistics
-src/LoRaP2P.Radio.Rfm9x          Hardware transport and SX1276/RFM95 driver
+src/LoRaP2P.Radio                Hardware-independent radio API and shared types
+src/LoRaP2P.Radio.Rfm9x          SPI/GPIO transport and SX1276/RFM95 driver
+src/LoRaP2P.Radio.Waveshare      GPIO UART and SX1262 HAT driver
 tests/LoRaP2P.Console.Tests     Hardware-free command-processing tests
 tests/LoRaP2P.Protocol.Tests    Hardware-free P2P protocol tests
 tests/LoRaP2P.Radio.Rfm9x.Tests Hardware-free radio-driver tests

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\LoRaP2P.Radio\LoRaP2P.Radio.csproj" />
     <PackageReference Include="System.Device.Gpio" />
   </ItemGroup>
 </Project>

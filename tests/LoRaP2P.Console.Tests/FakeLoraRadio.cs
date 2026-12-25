@@ -1,9 +1,10 @@
 using LoRaP2P.Protocol.Frames;
+using LoRaP2P.Radio;
 using LoRaP2P.Radio.Rfm9x;
 
 namespace LoRaP2P.Console.Tests;
 
-internal sealed class FakeLoraRadio : ILoraRadio
+internal sealed class FakeLoraRadio : IRfm9xRadio
 {
     private readonly Queue<(ReceivedPacket Packet, Action? After)> receivedPackets = [];
 
@@ -78,6 +79,9 @@ internal sealed class FakeLoraRadio : ILoraRadio
 
     public void QueueReceivedPacket(ReceivedPacket packet, Action? after = null) =>
         this.receivedPackets.Enqueue((packet, after));
+
+    public Task<ChannelActivityResult> ObserveChannelActivityAsync(TimeSpan duration, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ChannelActivityResult(1, 0));
 
     public Task<RadioStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {

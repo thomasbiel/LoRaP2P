@@ -18,6 +18,8 @@ internal sealed class FakeRfm9xRegisterTransport : IRfm9xRegisterTransport
 
     public byte[] LastFifoWrite { get; private set; } = [];
 
+    public Action<byte>? OpModeWritten { get; set; }
+
     private readonly List<bool> resetStates = [];
 
     public byte ReadByte(byte address)
@@ -50,6 +52,11 @@ internal sealed class FakeRfm9xRegisterTransport : IRfm9xRegisterTransport
         lock (this.sync)
         {
             this.registers[address] = address == 0x12 ? (byte)0 : value;
+        }
+
+        if (address == 0x01)
+        {
+            this.OpModeWritten?.Invoke(value);
         }
     }
 

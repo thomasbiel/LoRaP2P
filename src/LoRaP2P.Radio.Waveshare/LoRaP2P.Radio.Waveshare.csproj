@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\LoRaP2P.Radio\LoRaP2P.Radio.csproj" />
+    <PackageReference Include="System.Device.Gpio" />
+    <PackageReference Include="System.IO.Ports" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="LoRaP2P.Console.Tests" />
+  </ItemGroup>
+</Project>

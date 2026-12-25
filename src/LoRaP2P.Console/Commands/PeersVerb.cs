@@ -19,10 +19,11 @@ internal sealed class PeersVerb : IConsoleVerb
 
         foreach (var peer in peers)
         {
+            var rssiOutput = peer.LastRssiDbm is { } rssi ? $", RSSI {rssi} dBm" : string.Empty;
+            var snrOutput = peer.LastSnrDb is { } snr ? $", SNR {snr:F2} dB" : string.Empty;
             var reception = peer.LastReceivedAt is null
                 ? "never received"
-                : $"last {peer.LastReceivedAt:O}, sequence {peer.LastSequenceNumber}, "
-                  + $"RSSI {peer.LastRssiDbm} dBm, SNR {peer.LastSnrDb:F2} dB";
+                : $"last {peer.LastReceivedAt:O}, sequence {peer.LastSequenceNumber}{rssiOutput}{snrOutput}";
             await context.Output.WriteLineAsync($"Peer {peer.NodeId}: {reception}");
         }
 

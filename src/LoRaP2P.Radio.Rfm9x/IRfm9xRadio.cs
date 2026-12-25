@@ -1,6 +1,6 @@
 namespace LoRaP2P.Radio.Rfm9x;
 
-public interface ILoraRadio : IAsyncDisposable
+public interface IRfm9xRadio : ILoraRadio
 {
     Task ResetAsync(CancellationToken cancellationToken = default);
 
@@ -8,9 +8,7 @@ public interface ILoraRadio : IAsyncDisposable
 
     Task ConfigureAsync(RadioConfiguration configuration, CancellationToken cancellationToken = default);
 
-    Task<TransmitResult> TransmitAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default);
-
-    Task<ReceivedPacket?> ReceiveSingleAsync(TimeSpan timeout, CancellationToken cancellationToken = default);
+    Task<ChannelActivityResult> ObserveChannelActivityAsync(TimeSpan duration, CancellationToken cancellationToken = default);
 
     Task<RadioStatus> GetStatusAsync(CancellationToken cancellationToken = default);
 

@@ -7,7 +7,7 @@ internal sealed class StartupOptions
     [Option('c', "config", Required = false, HelpText = "Path to the radio configuration file.")]
     public string? ConfigurationPath { get; set; }
 
-    [Option("check", Required = false, HelpText = "Check the RFM9x, OLED, and buttons until cancelled.")]
+    [Option("check", Required = false, HelpText = "Check the configured radio hardware.")]
     public bool Check { get; set; }
 
     [Option("peer-config", Required = false, HelpText = "Path to the P2P configuration file.")]

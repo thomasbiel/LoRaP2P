@@ -19,15 +19,16 @@ internal sealed class RegisterVerb : IConsoleVerb
     {
         var (startAddress, count) = this.Operation.ToLowerInvariant() switch
         {
-            "dump" when this.Address is null && this.Count is null => ((byte)0x01, 0x42),
+            "dump" when this.Address is null && this.Count is null => context.Waveshare is null
+                ? ((byte)0x01, 0x42)
+                : ((byte)0x00, 7),
             "read" when this.Address is not null => (ParseByte(this.Address), this.Count ?? 1),
             _ => throw new FormatException("Usage: register read <address> [count] or register dump")
         };
 
-        var registers = await context.Radio.ReadRegistersAsync(
-            startAddress,
-            count,
-            cancellationToken);
+        var registers = context.Waveshare is { } waveshare
+            ? await waveshare.ReadRegistersAsync(startAddress, count, cancellationToken)
+            : await context.Rfm9x.ReadRegistersAsync(startAddress, count, cancellationToken);
         
         foreach (var (address, value) in registers)
         {

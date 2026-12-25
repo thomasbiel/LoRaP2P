@@ -49,8 +49,8 @@ peers
 - `peer id` replaces the local ID and saves immediately.
 - `peer add` is idempotent for IDs that already exist.
 - Broadcast and ID 0 are rejected as peers.
-- `peers` shows configured IDs and the session-specific last reception, RSSI,
-  SNR, and last sequence number.
+- `peers` shows configured IDs, last reception, last sequence number, and
+  available RSSI and SNR for the current session.
 
 ### Receiving
 
@@ -60,7 +60,8 @@ listen
 
 - displays a clear notice about unencrypted operation,
 - runs until Ctrl+C,
-- shows sender, sequence number, text/hex, RSSI, SNR, and duplicate status,
+- shows sender, sequence number, text/hex, and available reception metrics.
+  Adafruit reports RSSI and SNR. Waveshare reports packet RSSI when enabled.
 - acknowledges valid directly addressed data,
 - does not acknowledge broadcasts,
 - terminates the entire application on Ctrl+C.
@@ -77,7 +78,7 @@ Success output contains:
 - peer ID,
 - sequence number,
 - attempt count,
-- time-on-air of the last attempt,
+- time-on-air of the last attempt when the driver reports it,
 - ACK latency.
 
 After retries are exhausted, a delivery failure is displayed. `TxDone` alone
@@ -89,8 +90,8 @@ does not count as delivery.
 broadcast text "hello all"
 ```
 
-Broadcast reports only the local `TxDone` completion and explicitly indicates
-that no ACK is expected.
+Broadcast reports local `TxDone` on Adafruit and UART write completion on
+Waveshare. Both report that the broadcast expects no ACK.
 
 Received broadcast text also appears on the OLED. Four lines of up to 21
 characters each are available. Longer messages scroll upward one line at a
@@ -224,6 +225,10 @@ ACK timeouts or duty-cycle pauses.
 
 ## 6. Hardware Acceptance with Two Devices
 
+Use a compatible pair of radios for the payload and ACK tests below. The
+[radio hardware validation report](../radio-validation.md#mixed-board-receive-trial)
+records the result from mixing Waveshare and Adafruit.
+
 ### Preparation
 
 - configure both devices with the same radio profile,
@@ -244,8 +249,8 @@ ACK timeouts or duty-cycle pauses.
   delivery failure.
 7. Both devices transmit as simultaneously as possible; backoff temporally
   separates at least one later attempt.
-8. A mismatched frequency causes a timeout.
-9. A mismatched syncword causes a timeout.
+8. On an Adafruit pair, a mismatched frequency causes a timeout.
+9. On an Adafruit pair, a mismatched sync word causes a timeout.
 10. Ctrl+C during `listen` exits cleanly and leaves standby.
 
 ### Values to Record
@@ -253,9 +258,9 @@ ACK timeouts or duty-cycle pauses.
 - result and timestamp,
 - sequence number,
 - attempt count,
-- time-on-air,
+- time-on-air when reported,
 - ACK latency,
-- RSSI and SNR,
+- available RSSI and SNR,
 - relevant statistics counters,
 - observed duty-cycle pause.
 

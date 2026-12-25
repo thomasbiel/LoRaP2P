@@ -29,9 +29,10 @@ internal sealed class SendToVerb : IConsoleVerb
         var payload = CommandPayloadParser.Parse(this.Format, this.PayloadParts);
         await context.Output.WriteLineAsync("WARNING: P2P payload is not authenticated or encrypted.");
         var result = await context.P2p.SendAsync(peer, payload, this.Format, cancellationToken);
+        var airtime = result.LastTimeOnAir is { } duration ? $"time-on-air {duration.TotalMilliseconds:F1} ms, " : string.Empty;
         await context.Output.WriteLineAsync(
             $"ACK from peer {result.Peer}: sequence {result.SequenceNumber}, "
-            + $"{result.Attempts} attempt(s), time-on-air {result.LastTimeOnAir.TotalMilliseconds:F1} ms, "
+            + $"{result.Attempts} attempt(s), {airtime}"
             + $"ACK latency {result.AckLatency.TotalMilliseconds:F1} ms.");
         return CommandOutcome.Continue;
     }

@@ -16,7 +16,10 @@ internal sealed class SendVerb : IConsoleVerb
         var payload = CommandPayloadParser.Parse(this.Format, this.PayloadParts);
 
         var result = await context.Radio.TransmitAsync(payload, cancellationToken);
-        await context.Output.WriteLineAsync($"TxDone: {payload.Length} bytes, time-on-air {result.TimeOnAir.TotalMilliseconds:F1} ms.");
+        var status = result.TimeOnAir is { } airtime
+            ? $"TxDone: {payload.Length} bytes, time-on-air {airtime.TotalMilliseconds:F1} ms."
+            : $"Waveshare UART write complete: {payload.Length} payload bytes.";
+        await context.Output.WriteLineAsync(status);
         return CommandOutcome.Continue;
     }
 }

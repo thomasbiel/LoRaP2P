@@ -1,51 +1,69 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using CommandLine;
 using LoRaP2P.Protocol;
 using LoRaP2P.Protocol.Frames;
+using LoRaP2P.Radio;
 using LoRaP2P.Radio.Rfm9x;
 using LoRaP2P.Radio.Rfm9x.Transport;
+using LoRaP2P.Radio.Waveshare;
 
 namespace LoRaP2P.Console;
 
 internal static class Program
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        AllowTrailingCommas = true,
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     public static async Task<int> Main(string[] args)
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture;
         using var shutdown = new CancellationTokenSource();
-        System.Console.CancelKeyPress += (_, eventArgs) =>
+        ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
         {
             eventArgs.Cancel = true;
             shutdown.Cancel();
         };
 
-        using Parser parser = new(settings =>
+        System.Console.CancelKeyPress += cancelHandler;
+        try
         {
-            settings.CaseSensitive = false;
-            settings.HelpWriter = System.Console.Error;
-        });
+            using Parser parser = new(settings =>
+            {
+                settings.CaseSensitive = false;
+                settings.HelpWriter = System.Console.Error;
+            });
 
-        var parseResult = parser.ParseArguments<StartupOptions>(args);
-        return await parseResult.MapResult(options => RunAsync(options, shutdown.Token), HandleParseErrors);
+            var parseResult = parser.ParseArguments<StartupOptions>(args);
+            return await parseResult.MapResult(options => RunAsync(options, shutdown.Token), HandleParseErrors);
+        }
+        finally
+        {
+            System.Console.CancelKeyPress -= cancelHandler;
+        }
     }
 
     private static async Task<int> RunAsync(StartupOptions options, CancellationToken cancellationToken)
     {
         try
         {
-            var configurationPath = options.ResolveConfigurationPath();
-            var configuration = await LoadConfigurationAsync(configurationPath, cancellationToken);
+            var settings = await ConsoleConfiguration.LoadAsync(options.ResolveConfigurationPath(), cancellationToken);
+            if (settings.Waveshare is { } waveshare)
+            {
+                await using var waveshareRadio = new WaveshareRadio(waveshare);
+                var channel = await waveshareRadio.ProbeAsync(cancellationToken);
+                if (options.Check)
+                {
+                    System.Console.WriteLine(
+                        $"Waveshare SX1262 UART check passed on {waveshare.PortName} (channel {channel}, {850.125 + channel:F3} MHz).");
+                    return 0;
+                }
+
+                await waveshareRadio.ConfigureAsync(cancellationToken);
+                System.Console.WriteLine(
+                    $"Waveshare SX1262 detected on {waveshare.PortName}. LoRa UART console ready.");
+                return await RunConsoleAsync(options, waveshareRadio, null, null, cancellationToken);
+            }
+
+            var configuration = settings.RadioBonnet ?? throw new JsonException("Missing Radio Bonnet configuration.");
             configuration.Validate();
 
             if (options.Check)
@@ -59,26 +77,12 @@ internal static class Program
             var version = await radio.ProbeAsync(cancellationToken);
             await radio.ConfigureAsync(configuration, cancellationToken);
 
-            var p2pStore = new P2pConfigurationStore(options.ResolvePeerConfigurationPath());
-            var p2pConfiguration = await p2pStore.LoadAsync(cancellationToken)
-                ?? new P2pConfiguration { LocalNodeId = new P2pNodeId(1) };
             using var bonnet = new SystemRadioBonnetCheckUi();
-            using var p2p = new P2pConsoleSession(
-                radio,
-                p2pConfiguration,
-                p2pStore,
-                display: bonnet);
-
             System.Console.WriteLine($"RFM95 detected (version 0x{version:X2}). Raw LoRa EU868 console ready.");
-            System.Console.WriteLine("Enter 'help' for commands. Ctrl+C exits safely.");
-            return await InteractiveConsole.RunAsync(
-                radio,
-                configuration,
-                p2p,
-                System.Console.In,
-                System.Console.Out,
-                System.Console.Error,
-                cancellationToken);
+            ILoraRadio sessionRadio = settings.E22Compatibility is { } e22
+                ? new E22CompatibilityRadio(radio, e22)
+                : radio;
+            return await RunConsoleAsync(options, sessionRadio, configuration, bonnet, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -95,6 +99,22 @@ internal static class Program
             await System.Console.Error.WriteLineAsync($"Startup failed: {exception.Message}");
             return 1;
         }
+    }
+
+    private static async Task<int> RunConsoleAsync(
+        StartupOptions options,
+        ILoraRadio radio,
+        RadioConfiguration? configuration,
+        IRadioBonnetDisplay? display,
+        CancellationToken cancellationToken)
+    {
+        var p2pStore = new P2pConfigurationStore(options.ResolvePeerConfigurationPath());
+        var p2pConfiguration = await p2pStore.LoadAsync(cancellationToken)
+            ?? new P2pConfiguration { LocalNodeId = new P2pNodeId(1) };
+        using var p2p = new P2pConsoleSession(radio, p2pConfiguration, p2pStore, display: display);
+        System.Console.WriteLine("Enter 'help' for commands. Ctrl+C exits safely.");
+        return await InteractiveConsole.RunAsync(
+            radio, configuration, p2p, System.Console.In, System.Console.Out, System.Console.Error, cancellationToken);
     }
 
     private static async Task<int> RunHardwareCheckAsync(
@@ -129,22 +149,12 @@ internal static class Program
         return Task.FromResult(informationRequested ? 0 : 1);
     }
 
-    private static async Task<RadioConfiguration> LoadConfigurationAsync(string path, CancellationToken cancellationToken)
-    {
-        await using var stream = File.OpenRead(path);
-        var configuration = await JsonSerializer.DeserializeAsync<RadioConfiguration>(
-            stream,
-            JsonOptions,
-            cancellationToken);
-
-        return configuration ?? throw new JsonException("Configuration file contains no radio configuration.");
-    }
-
     private static bool IsExpectedStartupException(Exception exception) =>
         exception is IOException
             or UnauthorizedAccessException
             or JsonException
             or ArgumentException
+            or TimeoutException
             or PlatformNotSupportedException
             or Rfm9xException;
 }

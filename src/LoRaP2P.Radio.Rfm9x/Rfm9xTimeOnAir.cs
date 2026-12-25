@@ -8,9 +8,7 @@ public static class Rfm9xTimeOnAir
         configuration.Validate();
 
         var spreadingFactor = (int)configuration.SpreadingFactor;
-        double bandwidthHertz = (int)configuration.Bandwidth;
-        var symbolDurationSeconds = Math.Pow(2, spreadingFactor) / bandwidthHertz;
-        var lowDataRateOptimize = symbolDurationSeconds > 0.016;
+        var symbolDurationSeconds = configuration.SymbolDurationSeconds;
 
         double numerator = (8 * payloadLength)
             - (4 * spreadingFactor)
@@ -18,7 +16,7 @@ public static class Rfm9xTimeOnAir
             + (configuration.PayloadCrcEnabled ? 16 : 0)
             - (configuration.ImplicitHeader ? 20 : 0);
         
-        double denominator = 4 * (spreadingFactor - (lowDataRateOptimize ? 2 : 0));
+        double denominator = 4 * (spreadingFactor - (configuration.UseLowDataRateOptimization ? 2 : 0));
         var payloadSymbols = 8 + Math.Max(
             Math.Ceiling(numerator / denominator) * (int)configuration.CodingRate,
             0);

@@ -1,6 +1,7 @@
 using LoRaP2P.Console.Commands;
 using LoRaP2P.Protocol;
 using LoRaP2P.Protocol.Frames;
+using LoRaP2P.Radio;
 using LoRaP2P.Radio.Rfm9x;
 
 namespace LoRaP2P.Console;
@@ -9,7 +10,7 @@ internal static class InteractiveConsole
 {
     public static async Task<int> RunAsync(
         ILoraRadio radio,
-        RadioConfiguration initialConfiguration,
+        RadioConfiguration? initialConfiguration,
         P2pConsoleSession p2p,
         TextReader input,
         TextWriter output,

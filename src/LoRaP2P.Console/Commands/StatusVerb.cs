@@ -1,4 +1,5 @@
 using CommandLine;
+using LoRaP2P.Radio.Waveshare;
 
 namespace LoRaP2P.Console.Commands;
 
@@ -9,7 +10,16 @@ internal sealed class StatusVerb : IConsoleVerb
         CommandContext context,
         CancellationToken cancellationToken)
     {
-        var status = await context.Radio.GetStatusAsync(cancellationToken);
+        if (context.Waveshare is { } waveshare)
+        {
+            await context.Output.WriteLineAsync($"Waveshare SX1262; UART: {waveshare.Configuration.PortName}, 9600 8N1.");
+            await context.Output.WriteLineAsync(
+                $"Profile: {WaveshareConfiguration.FrequencyMhz:F3} MHz; "
+                + $"air rate: {WaveshareConfiguration.AirRateBitsPerSecond} bps; power: {waveshare.Configuration.OutputPowerDbm} dBm.");
+            return CommandOutcome.Continue;
+        }
+
+        var status = await context.Rfm9x.GetStatusAsync(cancellationToken);
         var configuration = status.Configuration;
         await context.Output.WriteLineAsync($"Chip: 0x{status.ChipVersion:X2}; mode: {status.Mode}; IRQ: 0x{status.IrqFlags:X2}");
         

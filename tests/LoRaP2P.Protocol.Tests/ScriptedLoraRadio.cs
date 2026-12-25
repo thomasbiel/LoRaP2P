@@ -1,4 +1,4 @@
-using LoRaP2P.Radio.Rfm9x;
+using LoRaP2P.Radio;
 
 namespace LoRaP2P.Protocol.Tests;
 
@@ -49,22 +49,6 @@ internal sealed class ScriptedLoraRadio : ILoraRadio
 
         return WaitForCancellationAsync(cancellationToken);
     }
-
-    public Task ResetAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    public Task<byte> ProbeAsync(CancellationToken cancellationToken = default) => Task.FromResult((byte)0x12);
-
-    public Task ConfigureAsync(RadioConfiguration configuration, CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
-
-    public Task<RadioStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
-
-    public Task<IReadOnlyDictionary<byte, byte>> ReadRegistersAsync(
-        byte startAddress,
-        int count,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 

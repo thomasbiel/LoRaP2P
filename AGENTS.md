@@ -9,7 +9,9 @@
 ## Architecture
 
 - `src/LoRaP2P.Console` owns configuration, command parsing, and application composition.
-- `src/LoRaP2P.Radio.Rfm9x` owns the hardware-independent radio API and RFM9x behavior.
+- `src/LoRaP2P.Radio` owns the hardware-independent radio API and shared types.
+- `src/LoRaP2P.Radio.Rfm9x` owns the RFM9x driver used by the Adafruit Radio Bonnet.
+- `src/LoRaP2P.Radio.Waveshare` owns the Waveshare UART driver. Both drivers and the P2P protocol depend on the shared radio API.
 - Keep `ILoraRadio` free of console, transport, and LoRaWAN-specific concerns.
 - Keep the radio state machine dependent on `IRfm9xRegisterTransport`; isolate GPIO/SPI access in `SystemDeviceRfm9xTransport`.
 - Use `FakeRfm9xRegisterTransport` for tests. Development and unit tests must not require Raspberry Pi or radio hardware.

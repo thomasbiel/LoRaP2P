@@ -1,6 +1,6 @@
 using LoRaP2P.Protocol.Frames;
 using LoRaP2P.Protocol.Reliability;
-using LoRaP2P.Radio.Rfm9x;
+using LoRaP2P.Radio;
 
 namespace LoRaP2P.Protocol.Tests;
 

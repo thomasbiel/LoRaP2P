@@ -6,10 +6,18 @@
 | --- | --- |
 | Product | LoRaP2P Console |
 | Version | 1.0 (Raw LoRa PoC) |
-| Status | Implemented, hardware validation pending |
+| Status | Implemented. Local SPI and UART checks recorded. Two-device P2P hardware acceptance is pending. |
 | Target platform | Raspberry Pi 3B+, Raspberry Pi OS 64-bit, .NET 10 |
 | Radio hardware | Adafruit LoRa Radio Bonnet, RFM95W 868/915 MHz |
 | Operating region | Germany / EU868 |
+
+The console also supports the Waveshare SX1262 868M LoRa HAT over GPIO UART.
+The requirements below describe the original Adafruit Radio Bonnet PoC.
+The Waveshare board selection, UART hardware check, and supported P2P
+operation are documented in the [README](../README.md#waveshare-sx1262-868m-lora-hat).
+The [radio hardware validation report](radio-validation.md) records the UART
+and SPI checks, the Waveshare model and packet RSSI diagnostics, the
+reverse-engineered E22 over-the-air format, and the mixed-board measurements.
 
 ## 2. Background
 
@@ -78,8 +86,8 @@ An antenna tuned to 868 MHz must be connected before every transmission attempt.
 - `--check` MUST verify reset, SPI communication, chip version, configuration,
   standby status, OLED, and the three Bonnet buttons, and continue until
   interrupted.
-- Default profile MUST use 869.525 MHz, SF7, BW125, CR 4/5, payload CRC,
-  sync word `0x34`, 14 dBm, and 10% duty cycle.
+- Default profile MUST use 868.125 MHz, SF7, BW125, CR 4/5, payload CRC,
+  sync word `0x34`, 14 dBm, and 1% duty cycle.
 - Frequencies outside 863 to 870 MHz MUST be rejected.
 - Transmission power outside 2 to 17 dBm MUST be rejected.
 - Reset and DIO0 pins MUST be different and non-negative.
@@ -111,7 +119,9 @@ An antenna tuned to 868 MHz must be connected before every transmission attempt.
 
 - Payload length MUST be 1 to 255 bytes.
 - FIFO address, payload, and payload length MUST be set before TX.
-- DIO0 MUST be mapped to `TxDone`.
+- Before entering TX, the driver MUST run CAD and repeat after a random backoff
+  if it detects activity. The CAD phase MUST end within the configured timeout.
+- DIO0 MUST be mapped to `CadDone` during CAD and `TxDone` during TX.
 - TX MUST be cancellable through timeout and cancellation.
 - After success or failure, the radio MUST return to standby.
 - Success output MUST be named `TxDone` and must not claim reception by a peer.
@@ -119,7 +129,8 @@ An antenna tuned to 868 MHz must be connected before every transmission attempt.
 
 ### FR-006: Reception
 
-- Application MUST be able to start a single reception with a timeout.
+- Application MUST stay in continuous receive mode until it returns the first
+  packet, reaches the requested timeout, or is cancelled.
 - DIO0 MUST be mapped to `RxDone`.
 - Payload MUST be read through `FifoRxCurrentAddress` and `RxByteCount`.
 - CRC status, packet RSSI, and packet SNR MUST be output.
@@ -133,6 +144,7 @@ The following commands MUST be available:
 | Command | Behavior |
 | --- | --- |
 | `probe` | Check chip version |
+| `cad [seconds]` | Count LoRa preamble detections on the configured RFM95 channel |
 | `status` | Show mode, IRQ, and radio profile |
 | `reset` | Reset hardware and reapply profile |
 | `configure frequency <MHz>` | Set EU868 frequency |
@@ -170,7 +182,7 @@ checks are documented in
 ### NFR-001: Testability
 
 - Radio state machine MUST depend exclusively on `IRfm9xRegisterTransport`.
-- Console commands MUST be testable exclusively through `ILoraRadio`.
+- Console packet commands use `ILoraRadio`. RFM9x diagnostics use `IRfm9xRadio`.
 - Unit tests MUST run without GPIO, SPI, or Raspberry Pi.
 - NUnit 5.0.0, NUnit3TestAdapter 6.3.1, and Microsoft.NET.Test.Sdk 18.10.1
   are used. NuGet versions are centrally managed in `Directory.Packages.props`.
@@ -196,6 +208,10 @@ checks are documented in
 
 ## 9. Architecture
 
+`LoRaP2P.Radio` defines the shared packet API and radio types. The P2P
+protocol and both radio drivers reference it. RFM9x configuration, chip status,
+and register access are part of `LoRaP2P.Radio.Rfm9x`.
+
 ```mermaid
 flowchart TD
     PROGRAM[Program / StartupOptions]
@@ -208,6 +224,7 @@ flowchart TD
     PARSER --> VERBS[CommandLineParser verbs]
     VERBS --> API[ILoraRadio]
     VERBS --> SESSION[P2pConsoleSession]
+    VERBS --> UART_RADIO
     SESSION --> P2P_NODE[P2pNode]
     SESSION --> P2P_CONFIG
     SESSION --> SESSION_LOG[P2pSessionLog / JSONL]
@@ -217,10 +234,15 @@ flowchart TD
     P2P_NODE --> PEERS[PeerRegistry]
     P2P_NODE --> STATS[P2pStatistics]
     P2P_NODE --> API
-    CHECK --> API
+    VERBS --> RFM_API[IRfm9xRadio]
+    CHECK --> RFM_API
     CHECK --> BONNET_API[IRadioBonnetCheckUi]
 
-    API --> RADIO[Rfm9xRadio]
+    RFM_API -->|extends| API
+    RADIO[Rfm9xRadio] -->|implements| RFM_API
+    UART_RADIO[WaveshareRadio] -->|implements| API
+    UART_RADIO --> UART[WaveshareUart]
+    UART --> WAVE_PINS[GPIO UART and mode pins BCM22 and BCM27]
     RADIO --> PORT[IRfm9xRegisterTransport]
 
     PORT --> PI[SystemDeviceRfm9xTransport]
@@ -248,14 +270,14 @@ flowchart TD
 - `dotnet build LoRaP2P.slnx --configuration Release` succeeds without warnings.
 - `dotnet test LoRaP2P.slnx --configuration Release` runs all NUnit tests successfully.
 - Command parsing and all verbs are tested without radio hardware.
-- Frequency conversion, EU868 validation, time-on-air, register configuration, TX, RX, and reset/probe are tested.
+- Frequency conversion, EU868 validation, time-on-air, register configuration, CAD, TX, RX, and reset/probe are tested.
 - `linux-arm64` self-contained publish succeeds.
 
 ### With one Bonnet
 
 - `/dev/spidev0.1` is present.
 - Application reads chip version `0x12`.
-- `status` shows 869.525 MHz, SF7, BW125, and 14 dBm.
+- `status` shows 868.125 MHz, SF7, BW125, and 14 dBm.
 - `send text ping` ends with `TxDone` through DIO0.
 - Timeout and Ctrl+C leave the radio in standby mode.
 
@@ -280,8 +302,8 @@ flowchart TD
 ## 12. Raw LoRa two-way communication
 
 A small P2P protocol above `ILoraRadio` enables direct communication between two
-Raspberry Pis, each with a compatible RFM9x transceiver. No gateway, network
-server, Internet connection, or LoRaWAN provisioning is required.
+Raspberry Pis with compatible radios and a matching profile. The nodes
+exchange frames and acknowledgements directly.
 
 **Implementation status:** Protocol core, persistence, console commands, and
 hardware-free tests are implemented. Bidirectional hardware acceptance with two

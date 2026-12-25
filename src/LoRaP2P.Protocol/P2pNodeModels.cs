@@ -7,8 +7,8 @@ public sealed record P2pReceivedMessage(
     P2pAddress Recipient,
     uint SequenceNumber,
     byte[] Payload,
-    int RssiDbm,
-    double SnrDb,
+    int? RssiDbm,
+    double? SnrDb,
     DateTimeOffset ReceivedAt,
     bool IsDuplicate);
 
@@ -16,12 +16,12 @@ public sealed record P2pSendResult(
     P2pNodeId Peer,
     uint SequenceNumber,
     int Attempts,
-    TimeSpan LastTimeOnAir,
+    TimeSpan? LastTimeOnAir,
     TimeSpan AckLatency);
 
 public sealed record P2pBroadcastResult(
     uint SequenceNumber,
-    TimeSpan TimeOnAir,
+    TimeSpan? TimeOnAir,
     DateTimeOffset CompletedAt);
 
 public sealed class P2pDeliveryException : Exception

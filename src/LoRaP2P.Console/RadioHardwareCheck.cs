@@ -1,3 +1,4 @@
+using LoRaP2P.Radio;
 using LoRaP2P.Radio.Rfm9x;
 
 namespace LoRaP2P.Console;
@@ -5,7 +6,7 @@ namespace LoRaP2P.Console;
 internal static class RadioHardwareCheck
 {
     public static async Task RunAsync(
-        ILoraRadio radio,
+        IRfm9xRadio radio,
         RadioConfiguration configuration,
         IRadioBonnetCheckUi bonnet,
         TextWriter output,

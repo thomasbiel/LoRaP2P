@@ -2,7 +2,7 @@ using LoRaP2P.Protocol.Frames;
 using LoRaP2P.Protocol.Peers;
 using LoRaP2P.Protocol.Reliability;
 using LoRaP2P.Protocol.Statistics;
-using LoRaP2P.Radio.Rfm9x;
+using LoRaP2P.Radio;
 
 namespace LoRaP2P.Protocol;
 
@@ -188,7 +188,7 @@ public sealed class P2pNode : IDisposable
 
     private async Task<P2pFrame?> ProcessPacketAsync(ReceivedPacket packet, CancellationToken cancellationToken)
     {
-        if (!packet.IsCrcValid)
+        if (packet.IsCrcValid is false)
         {
             this.statistics.CrcError();
             return null;

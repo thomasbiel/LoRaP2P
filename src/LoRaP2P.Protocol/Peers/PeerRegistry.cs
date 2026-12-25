@@ -38,8 +38,8 @@ public sealed class PeerRegistry
     public void RecordReception(
         P2pNodeId peer,
         DateTimeOffset receivedAt,
-        int rssiDbm,
-        double snrDb,
+        int? rssiDbm,
+        double? snrDb,
         uint sequenceNumber)
     {
         lock (this.syncLock)

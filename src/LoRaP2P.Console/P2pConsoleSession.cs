@@ -2,7 +2,8 @@ using System.Text;
 using LoRaP2P.Protocol;
 using LoRaP2P.Protocol.Frames;
 using LoRaP2P.Protocol.Peers;
-using LoRaP2P.Radio.Rfm9x;
+using LoRaP2P.Radio;
+using LoRaP2P.Radio.Waveshare;
 
 namespace LoRaP2P.Console;
 
@@ -160,10 +161,18 @@ internal sealed class P2pConsoleSession : IDisposable
         }
     }
 
-    private P2pNode CreateNode(P2pConfiguration configuration) =>
-        new(
-            this.radio,
-            configuration.LocalNodeId,
-            configuration.Options,
-            new PeerRegistry(configuration.Peers));
+    private P2pNode CreateNode(P2pConfiguration configuration)
+    {
+        var options = configuration.Options;
+        if (this.radio is WaveshareRadio)
+        {
+            // The UART write can complete before LBT finishes for both the data frame and the ACK.
+            options = options with
+            {
+                AckTimeout = options.AckTimeout + 2 * WaveshareRadio.MaximumListenBeforeTalkDelay
+            };
+        }
+
+        return new P2pNode(this.radio, configuration.LocalNodeId, options, new PeerRegistry(configuration.Peers));
+    }
 }

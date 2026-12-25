@@ -1,6 +1,6 @@
 using System.Globalization;
 using CommandLine;
-using LoRaP2P.Radio.Rfm9x;
+using LoRaP2P.Radio;
 
 namespace LoRaP2P.Console.Commands;
 
@@ -15,6 +15,11 @@ internal sealed class ConfigureVerb : IConsoleVerb
 
     public async Task<CommandOutcome> ExecuteAsync(CommandContext context, CancellationToken cancellationToken)
     {
+        if (context.Waveshare is not null)
+        {
+            throw new InvalidOperationException("Set Waveshare output power and UART port in appsettings.json and restart. The Waveshare profile uses 868.125 MHz and a 2.4 kbps air rate.");
+        }
+
         var updated = this.Setting.ToLowerInvariant() switch
         {
             "frequency" => context.Configuration with { FrequencyHertz = ParseDouble(this.Value, "frequency") * 1_000_000 },
@@ -25,7 +30,7 @@ internal sealed class ConfigureVerb : IConsoleVerb
         };
 
         updated.Validate();
-        await context.Radio.ConfigureAsync(updated, cancellationToken);
+        await context.Rfm9x.ConfigureAsync(updated, cancellationToken);
         context.Configuration = updated;
         await context.Output.WriteLineAsync("Radio configuration applied.");
         return CommandOutcome.Continue;
