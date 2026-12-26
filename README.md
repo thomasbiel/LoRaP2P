@@ -158,11 +158,12 @@ dotnet build LoRaP2P.slnx --configuration Release
 dotnet test LoRaP2P.slnx --configuration Release
 ```
 
-The tests use NUnit, a fake register transport, and a fake radio. They do not require radio hardware.
+The tests use NUnit with fake register, UART, and radio transports. They run
+without radio hardware.
 
 NuGet versions are centrally managed in [Directory.Packages.props](Directory.Packages.props).
-The tests use NUnit 5.0.0, NUnit3TestAdapter 6.3.1, and
-Microsoft.NET.Test.Sdk 18.10.1.
+The tests use NUnit 5.0.0, NUnit3TestAdapter 6.4.0, and
+Microsoft.NET.Test.Sdk 18.13.0.
 
 ## Publish for Raspberry Pi OS 64-bit
 
@@ -343,7 +344,11 @@ src/LoRaP2P.Radio                Hardware-independent radio API and shared types
 src/LoRaP2P.Radio.Rfm9x          SPI/GPIO transport and SX1276/RFM95 driver
 src/LoRaP2P.Radio.Waveshare      GPIO UART and SX1262 HAT driver
 tests/LoRaP2P.Console.Tests     Hardware-free command-processing tests
+tests/LoRaP2P.Display.RadioBonnet.Tests Hardware-free OLED layout and framebuffer tests
 tests/LoRaP2P.Protocol.Tests    Hardware-free P2P protocol tests
 tests/LoRaP2P.Radio.Rfm9x.Tests Hardware-free radio-driver tests
+tests/LoRaP2P.Radio.Waveshare.Tests Hardware-free Waveshare driver and adapter tests
+tests/LoRaP2P.SpeechDisplay.Tests Hardware-free speech, microphone, and model tests
+tests/LoRaP2P.TestSupport       Shared test doubles and CLI assertions
 docs/PRD.md                     Product requirements and expansion stages
 ```

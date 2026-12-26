@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LoRaP2P.Display.RadioBonnet\LoRaP2P.Display.RadioBonnet.csproj" />
-    <InternalsVisibleTo Include="LoRaP2P.Console.Tests" />
+    <InternalsVisibleTo Include="LoRaP2P.SpeechDisplay.Tests" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-arm64'">

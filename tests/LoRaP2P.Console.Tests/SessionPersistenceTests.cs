@@ -44,7 +44,7 @@ internal sealed class SessionPersistenceTests
                     new P2pNodeId(2),
                     new P2pAddress(new P2pNodeId(1)),
                     11,
-                    "incoming"u8.ToArray(),
+                    [.. "incoming"u8],
                     -70,
                     4.5,
                     DateTimeOffset.UtcNow,

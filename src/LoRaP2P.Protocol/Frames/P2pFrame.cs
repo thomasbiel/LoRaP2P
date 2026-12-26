@@ -22,7 +22,7 @@ public sealed class P2pFrame
         this.Sender = sender;
         this.Recipient = recipient;
         this.SequenceNumber = sequenceNumber;
-        this.payload = payload.ToArray();
+        this.payload = [.. payload];
     }
 
     public P2pMessageType Type { get; }

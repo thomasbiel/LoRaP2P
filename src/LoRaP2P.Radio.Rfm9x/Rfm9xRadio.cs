@@ -77,7 +77,7 @@ public sealed class Rfm9xRadio : IRfm9xRadio
             this.configuration = configuration;
             this.SetMode(RadioMode.Sleep);
             this.WriteFrequency(configuration.FrequencyHertz);
-            this.transport.WriteByte((byte)Rfm9xRegister.PaConfig, (byte)(0x80 | (configuration.OutputPowerDbm - 2)));
+            this.transport.WriteByte((byte)Rfm9xRegister.PaConfig, (byte)(0x80 | configuration.OutputPowerDbm - 2));
             this.transport.WriteByte((byte)Rfm9xRegister.Lna, 0x23);
             this.transport.WriteByte((byte)Rfm9xRegister.FifoTxBaseAddress, 0x00);
             this.transport.WriteByte((byte)Rfm9xRegister.FifoRxBaseAddress, 0x00);
@@ -135,7 +135,7 @@ public sealed class Rfm9xRadio : IRfm9xRadio
                 }
 
                 var completedAt = this.timeProvider.GetUtcNow();
-                var offAirSeconds = timeOnAir.TotalSeconds * ((1 / this.configuration.DutyCycle) - 1);
+                var offAirSeconds = timeOnAir.TotalSeconds * (1 / this.configuration.DutyCycle - 1);
                 this.nextTransmitAt = completedAt + TimeSpan.FromSeconds(offAirSeconds);
                 return new TransmitResult(timeOnAir, completedAt);
             }
@@ -314,9 +314,9 @@ public sealed class Rfm9xRadio : IRfm9xRadio
             _ => throw new ArgumentOutOfRangeException(nameof(configuration))
         };
         
-        var codingRateBits = (byte)(((int)configuration.CodingRate - 4) << 1);
+        var codingRateBits = (byte)((int)configuration.CodingRate - 4 << 1);
         var modemConfig1 = (byte)(bandwidthBits | codingRateBits | (configuration.ImplicitHeader ? 0x01 : 0x00));
-        var modemConfig2 = (byte)(((int)configuration.SpreadingFactor << 4) | (configuration.PayloadCrcEnabled ? 0x04 : 0x00));
+        var modemConfig2 = (byte)((int)configuration.SpreadingFactor << 4 | (configuration.PayloadCrcEnabled ? 0x04 : 0x00));
 
         var modemConfig3 = (byte)(0x04 | (configuration.UseLowDataRateOptimization ? 0x08 : 0x00));
 
@@ -340,7 +340,7 @@ public sealed class Rfm9xRadio : IRfm9xRadio
     private void WriteDio0Mapping(byte mapping)
     {
         var currentValue = this.transport.ReadByte((byte)Rfm9xRegister.DioMapping1);
-        this.transport.WriteByte((byte)Rfm9xRegister.DioMapping1, (byte)((currentValue & 0x3F) | mapping));
+        this.transport.WriteByte((byte)Rfm9xRegister.DioMapping1, (byte)(currentValue & 0x3F | mapping));
     }
 
     private ReceivedPacket ReadReceivedPacket(byte irqFlags)

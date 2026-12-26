@@ -40,8 +40,8 @@ internal sealed class VoskModelStore(HttpClient httpClient, string modelsDirecto
         && File.Exists(Path.Combine(path, "conf", "mfcc.conf"))
         && File.Exists(Path.Combine(path, "conf", "model.conf"))
         && (File.Exists(Path.Combine(path, "graph", "HCLG.fst"))
-            || (File.Exists(Path.Combine(path, "graph", "HCLr.fst"))
-                && File.Exists(Path.Combine(path, "graph", "Gr.fst"))));
+            || File.Exists(Path.Combine(path, "graph", "HCLr.fst"))
+            && File.Exists(Path.Combine(path, "graph", "Gr.fst")));
 
     public async Task<string> GetModelAsync(
         string modelPath,

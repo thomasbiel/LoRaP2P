@@ -1,6 +1,4 @@
-using LoRaP2P.Display.RadioBonnet;
-
-namespace LoRaP2P.Console.Tests;
+namespace LoRaP2P.Display.RadioBonnet.Tests;
 
 [TestFixture]
 internal sealed class RadioBonnetTextLayoutTests

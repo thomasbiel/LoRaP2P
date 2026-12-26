@@ -1,8 +1,7 @@
 using System.IO.Compression;
 using System.Net;
-using LoRaP2P.SpeechDisplay;
 
-namespace LoRaP2P.Console.Tests;
+namespace LoRaP2P.SpeechDisplay.Tests;
 
 [TestFixture]
 internal sealed class VoskModelStoreTests
@@ -36,7 +35,7 @@ internal sealed class VoskModelStoreTests
     {
         using var handler = new ArchiveHandler(CreateModelArchive(nested));
         using var client = new HttpClient(handler);
-        using var output = new StringWriter();
+        await using var output = new StringWriter();
         var store = new VoskModelStore(client, this.directory);
         var model = await store.GetModelAsync("", VoskModelStore.DefaultModelUrl,
             output, CancellationToken.None);
@@ -72,7 +71,7 @@ internal sealed class VoskModelStoreTests
     public async Task LocalModelBypassesNetworkAndIgnoresDownloadUrl()
     {
         using (var data = new MemoryStream(CreateModelArchive()))
-        using (var archive = new ZipArchive(data))
+        await using (var archive = new ZipArchive(data))
         {
             archive.ExtractToDirectory(this.directory);
         }
@@ -134,7 +133,7 @@ internal sealed class VoskModelStoreTests
     public async Task ArchiveCannotWriteOutsideExtractionDirectory()
     {
         using var buffer = new MemoryStream();
-        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        await using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             archive.CreateEntry("../escaped.txt");
         }
@@ -151,7 +150,7 @@ internal sealed class VoskModelStoreTests
     public async Task IncompleteModelIsNotPublished()
     {
         using var buffer = new MemoryStream();
-        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+        await using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
             archive.CreateEntry("test-model/am/final.mdl");
         }

@@ -5,6 +5,6 @@
     <PackageReference Include="System.IO.Ports" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="LoRaP2P.Console.Tests" />
+    <InternalsVisibleTo Include="LoRaP2P.Radio.Waveshare.Tests" />
   </ItemGroup>
 </Project>

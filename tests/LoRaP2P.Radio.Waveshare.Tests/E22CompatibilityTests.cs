@@ -1,72 +1,11 @@
-using LoRaP2P.Radio;
-using LoRaP2P.Radio.Rfm9x;
-using LoRaP2P.Radio.Waveshare;
+using LoRaP2P.TestSupport;
 
-namespace LoRaP2P.Console.Tests;
+namespace LoRaP2P.Radio.Waveshare.Tests;
 
 [TestFixture]
 internal sealed class E22CompatibilityTests
 {
     private static readonly E22CompatibilityConfiguration DefaultConfiguration = new();
-
-    private static RadioConfiguration ValidInteropProfile => new()
-    {
-        FrequencyHertz = 868_125_000,
-        SpreadingFactor = SpreadingFactor.Sf11,
-        Bandwidth = SignalBandwidth.Khz500,
-        CodingRate = CodingRate.FourOfFive,
-        PreambleSymbols = 16,
-        SyncWord = 0x54,
-        PayloadCrcEnabled = true,
-        ImplicitHeader = false,
-        InvertIq = false,
-        LowDataRateOptimize = true
-    };
-
-    [Test]
-    public void InteropProfileAcceptsVerifiedMixedBoardSettings()
-    {
-        Assert.DoesNotThrow(() => E22InteropProfile.Validate(ValidInteropProfile));
-    }
-
-    [Test]
-    public void InteropProfileRejectsGenericRfm95SyncWord()
-    {
-        var configuration = ValidInteropProfile with { SyncWord = 0x34 };
-
-        var exception = Assert.Throws<ArgumentException>(() => E22InteropProfile.Validate(configuration));
-
-        Assert.That(exception!.Message, Does.Contain("SyncWord 84 (0x54)"));
-    }
-
-    [TestCase(900_000_000, SpreadingFactor.Sf11, SignalBandwidth.Khz500, CodingRate.FourOfFive, 16, true, 0x54)]
-    [TestCase(868_125_000, SpreadingFactor.Sf7, SignalBandwidth.Khz500, CodingRate.FourOfFive, 16, true, 0x54)]
-    [TestCase(868_125_000, SpreadingFactor.Sf11, SignalBandwidth.Khz125, CodingRate.FourOfFive, 16, true, 0x54)]
-    [TestCase(868_125_000, SpreadingFactor.Sf11, SignalBandwidth.Khz500, CodingRate.FourOfSix, 16, true, 0x54)]
-    [TestCase(868_125_000, SpreadingFactor.Sf11, SignalBandwidth.Khz500, CodingRate.FourOfFive, 8, true, 0x54)]
-    [TestCase(868_125_000, SpreadingFactor.Sf11, SignalBandwidth.Khz500, CodingRate.FourOfFive, 16, false, 0x54)]
-    public void InteropProfileRejectsMismatchedRadioSettings(
-        double frequency,
-        SpreadingFactor spreadingFactor,
-        SignalBandwidth bandwidth,
-        CodingRate codingRate,
-        int preambleSymbols,
-        bool lowDataRateOptimize,
-        int syncWord)
-    {
-        var configuration = ValidInteropProfile with
-        {
-            FrequencyHertz = frequency,
-            SpreadingFactor = spreadingFactor,
-            Bandwidth = bandwidth,
-            CodingRate = codingRate,
-            PreambleSymbols = (ushort)preambleSymbols,
-            LowDataRateOptimize = lowDataRateOptimize,
-            SyncWord = (byte)syncWord
-        };
-
-        Assert.Throws<ArgumentException>(() => E22InteropProfile.Validate(configuration));
-    }
 
     [Test]
     public void EncodeMatchesHardwareCaptureWithoutKey()
@@ -150,7 +89,7 @@ internal sealed class E22CompatibilityTests
             Address = 0x1234,
             EncryptionKey = 0x1234
         };
-        var valid = E22WireFormat.Encode(new byte[] { 1, 2, 3 }, configuration);
+        var valid = E22WireFormat.Encode([1, 2, 3], configuration);
 
         var cases = new List<byte[]>();
         var wrongMagic = (byte[])valid.Clone();
@@ -180,7 +119,7 @@ internal sealed class E22CompatibilityTests
     [Test]
     public async Task CompatibilityRadioTransmitsCobsWrappedE22Frame()
     {
-        var inner = new FakeLoraRadio();
+        var inner = new FakeRadio();
         await using var radio = new E22CompatibilityRadio(inner, DefaultConfiguration);
 
         await radio.TransmitAsync("ping"u8.ToArray());
@@ -195,13 +134,12 @@ internal sealed class E22CompatibilityTests
     [Test]
     public async Task CompatibilityRadioDecodesCobsAndE22FrameAndPreservesReceptionValues()
     {
-        var inner = new FakeLoraRadio();
+        var inner = new FakeRadio();
         inner.QueueReceivedPacket(new ReceivedPacket(
-            new byte[]
-            {
+            [
                 0x2C, 0x12, 0xB2, 0x13, 0x00, 0x00, 0x00, 0x08,
                 0x12, 0x14, 0x16, 0x62, 0x7B, 0x7C, 0x75, 0x12
-            },
+            ],
             true,
             -39,
             9.25));
@@ -212,7 +150,7 @@ internal sealed class E22CompatibilityTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(packet, Is.Not.Null);
-            Assert.That(packet!.Payload, Is.EqualTo("ping"u8.ToArray()));
+            Assert.That(packet!.Payload, Is.EqualTo([.. "ping"u8]));
             Assert.That(packet.IsCrcValid, Is.True);
             Assert.That(packet.PacketRssiDbm, Is.EqualTo(-39));
             Assert.That(packet.PacketSnrDb, Is.EqualTo(9.25));
@@ -222,8 +160,8 @@ internal sealed class E22CompatibilityTests
     [Test]
     public async Task CompatibilityRadioSkipsInvalidFramesUntilValidFrameArrives()
     {
-        var inner = new FakeLoraRadio();
-        var valid = E22WireFormat.Encode(WaveshareFraming.Encode(new byte[] { 9, 8, 7 }), DefaultConfiguration);
+        var inner = new FakeRadio();
+        var valid = E22WireFormat.Encode(WaveshareFraming.Encode([9, 8, 7]), DefaultConfiguration);
         var invalidChecksum = (byte[])valid.Clone();
         invalidChecksum[2] ^= 0xFF;
         inner.QueueReceivedPacket(new ReceivedPacket(invalidChecksum, true, -80, 1));
@@ -238,7 +176,7 @@ internal sealed class E22CompatibilityTests
     [Test]
     public async Task CompatibilityRadioSkipsInvalidCobsPayloadInsideValidE22Frame()
     {
-        var inner = new FakeLoraRadio();
+        var inner = new FakeRadio();
         var invalidUartFrame = new byte[] { 0, 3, 5, 1, 2, 3, 0 };
         inner.QueueReceivedPacket(new ReceivedPacket(
             E22WireFormat.Encode(invalidUartFrame, DefaultConfiguration), true, -60, 4));
@@ -252,7 +190,7 @@ internal sealed class E22CompatibilityTests
     [Test]
     public void CompatibilityRadioRejectsPayloadTooLargeForWaveshareFraming()
     {
-        var inner = new FakeLoraRadio();
+        var inner = new FakeRadio();
         var radio = new E22CompatibilityRadio(inner, DefaultConfiguration);
 
         Assert.ThrowsAsync<ArgumentOutOfRangeException>(

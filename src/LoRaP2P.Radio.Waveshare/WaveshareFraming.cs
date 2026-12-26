@@ -116,6 +116,6 @@ internal sealed class WaveshareFraming
             }
         }
 
-        return length > 1 && decoded[0] == length - 1 ? decoded[1..length].ToArray() : null;
+        return length > 1 && decoded[0] == length - 1 ? [.. decoded[1..length]] : null;
     }
 }

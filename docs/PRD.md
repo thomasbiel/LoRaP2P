@@ -184,7 +184,7 @@ checks are documented in
 - Radio state machine MUST depend exclusively on `IRfm9xRegisterTransport`.
 - Console packet commands use `ILoraRadio`. RFM9x diagnostics use `IRfm9xRadio`.
 - Unit tests MUST run without GPIO, SPI, or Raspberry Pi.
-- NUnit 5.0.0, NUnit3TestAdapter 6.3.1, and Microsoft.NET.Test.Sdk 18.10.1
+- NUnit 5.0.0, NUnit3TestAdapter 6.4.0, and Microsoft.NET.Test.Sdk 18.13.0
   are used. NuGet versions are centrally managed in `Directory.Packages.props`.
 
 ### NFR-002: Robustness

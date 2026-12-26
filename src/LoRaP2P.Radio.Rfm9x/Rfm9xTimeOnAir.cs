@@ -10,8 +10,8 @@ public static class Rfm9xTimeOnAir
         var spreadingFactor = (int)configuration.SpreadingFactor;
         var symbolDurationSeconds = configuration.SymbolDurationSeconds;
 
-        double numerator = (8 * payloadLength)
-            - (4 * spreadingFactor)
+        double numerator = 8 * payloadLength
+            - 4 * spreadingFactor
             + 28
             + (configuration.PayloadCrcEnabled ? 16 : 0)
             - (configuration.ImplicitHeader ? 20 : 0);

@@ -178,7 +178,7 @@ public sealed class P2pNodeTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Attempts, Is.EqualTo(1));
-            Assert.That(delivered.Select(static message => message.Sender), Is.EqualTo(new[] { otherPeer }));
+            Assert.That(delivered.Select(static message => message.Sender), Is.EqualTo([otherPeer]));
             Assert.That(radio.Transmissions, Has.Count.EqualTo(2));
             Assert.That(P2pFrameCodec.Decode(radio.Transmissions[1]).Type, Is.EqualTo(P2pMessageType.Ack));
         });

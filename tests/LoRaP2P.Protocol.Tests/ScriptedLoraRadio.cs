@@ -58,33 +58,3 @@ internal sealed class ScriptedLoraRadio : ILoraRadio
         return null;
     }
 }
-
-internal sealed class StubRandom(uint nextUInt32 = 0, int nextInt32 = 0) : Reliability.IP2pRandom
-{
-    public uint NextUInt32() => nextUInt32;
-
-    public int NextInt32(int minimumInclusive, int maximumExclusive) =>
-        Math.Clamp(nextInt32, minimumInclusive, maximumExclusive - 1);
-}
-
-internal sealed class RecordingDelay : IP2pDelay
-{
-    public List<TimeSpan> Delays { get; } = [];
-
-    public Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        this.Delays.Add(delay);
-        return Task.CompletedTask;
-    }
-}
-
-internal sealed class CancelingDelay(CancellationTokenSource cancellation) : IP2pDelay
-{
-    public Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
-    {
-        cancellation.Cancel();
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.CompletedTask;
-    }
-}

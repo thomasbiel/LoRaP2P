@@ -1,6 +1,4 @@
-using LoRaP2P.Radio.Waveshare;
-
-namespace LoRaP2P.Console.Tests;
+namespace LoRaP2P.Radio.Waveshare.Tests;
 
 [TestFixture]
 internal sealed class WaveshareRadioTests
@@ -31,7 +29,7 @@ internal sealed class WaveshareRadioTests
         {
             Assert.That(firmware, Is.EqualTo(expected));
             Assert.That(uart.Port.Writes[^2], Is.EqualTo(new byte[] { 0xC1, 0x05, 0x01 }));
-            Assert.That(uart.Port.Writes[^1], Is.EqualTo("AT+FWCODE=?"u8.ToArray()));
+            Assert.That(uart.Port.Writes[^1], Is.EqualTo([.. "AT+FWCODE=?"u8]));
             Assert.That(uart.ConfigurationMode, Is.False);
         }
     }
@@ -51,7 +49,7 @@ internal sealed class WaveshareRadioTests
         {
             Assert.That(model, Is.EqualTo(expected));
             Assert.That(uart.Port.Writes[^2], Is.EqualTo(new byte[] { 0xC1, 0x05, 0x01 }));
-            Assert.That(uart.Port.Writes[^1], Is.EqualTo("AT+DEVTYPE=?"u8.ToArray()));
+            Assert.That(uart.Port.Writes[^1], Is.EqualTo([.. "AT+DEVTYPE=?"u8]));
             Assert.That(uart.ConfigurationMode, Is.False);
         }
     }
@@ -207,7 +205,7 @@ internal sealed class WaveshareRadioTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var bytes = buffer.Span;
-            this.Writes.Add(bytes.ToArray());
+            this.Writes.Add([.. bytes]);
             if (this.ConfigurationMode)
             {
                 if (bytes.SequenceEqual("AT+FWCODE=?"u8))

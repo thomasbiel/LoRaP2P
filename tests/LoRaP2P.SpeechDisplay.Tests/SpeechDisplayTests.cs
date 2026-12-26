@@ -1,8 +1,6 @@
-using System.Globalization;
-using LoRaP2P.SpeechDisplay;
-using LoRaP2P.Display.RadioBonnet;
+using LoRaP2P.TestSupport;
 
-namespace LoRaP2P.Console.Tests;
+namespace LoRaP2P.SpeechDisplay.Tests;
 
 [TestFixture]
 public sealed class SpeechDisplayTests
@@ -11,46 +9,10 @@ public sealed class SpeechDisplayTests
     private static readonly string[] ExpectedFirst = ["first sentence"];
     private static readonly string[] ExpectedBacklog = ["44"];
 
-    [TestCase(false)]
-    [TestCase(true)]
+    [Test]
     [NonParallelizable]
-    public async Task CliUsesEnglishUiLanguageWithoutChangingNumericCulture(bool speechTool)
-    {
-        var previousCulture = CultureInfo.CurrentCulture;
-        var previousUiCulture = CultureInfo.CurrentUICulture;
-        var previousDefaultUiCulture = CultureInfo.DefaultThreadCurrentUICulture;
-        var previousOutput = System.Console.Out;
-        var previousError = System.Console.Error;
-        using var output = new StringWriter();
-        using var error = new StringWriter();
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de-DE");
-            CultureInfo.DefaultThreadCurrentUICulture = null;
-            System.Console.SetOut(output);
-            System.Console.SetError(error);
-
-            var exitCode = speechTool
-                ? await LoRaP2P.SpeechDisplay.Program.Main(["--help"])
-                : await LoRaP2P.Console.Program.Main(["--help"]);
-            Assert.Multiple(() =>
-            {
-                Assert.That(exitCode, Is.Zero);
-                Assert.That(CultureInfo.DefaultThreadCurrentUICulture?.Name, Is.EqualTo("en-US"));
-                Assert.That(CultureInfo.CurrentCulture.Name, Is.EqualTo("de-DE"));
-                Assert.That(output.ToString() + error, Does.Contain("--help"));
-            });
-        }
-        finally
-        {
-            System.Console.SetOut(previousOutput);
-            System.Console.SetError(previousError);
-            CultureInfo.CurrentCulture = previousCulture;
-            CultureInfo.CurrentUICulture = previousUiCulture;
-            CultureInfo.DefaultThreadCurrentUICulture = previousDefaultUiCulture;
-        }
-    }
+    public Task CliUsesEnglishUiLanguageWithoutChangingNumericCulture() =>
+        CliCultureAssert.UsesEnglishUiWithoutChangingNumericCultureAsync(Program.Main);
 
     [Test]
     public void OptionsDefaultToBundledLibraryWithoutRequiringOverride()
@@ -94,8 +56,8 @@ public sealed class SpeechDisplayTests
         buffer.Append(new string('x', 25));
 
         Assert.That(buffer.Advance(), Is.EqualTo(ExpectedFirst));
-        Assert.That(buffer.Advance(), Is.EqualTo(new[] { "first sentence", new string('x', 21) }));
-        Assert.That(buffer.Advance(), Is.EqualTo(new[] { "first sentence", new string('x', 21), "xxxx" }));
+        Assert.That(buffer.Advance(), Is.EqualTo(["first sentence", new string('x', 21)]));
+        Assert.That(buffer.Advance(), Is.EqualTo(["first sentence", new string('x', 21), "xxxx"]));
     }
 
     [Test]
@@ -141,38 +103,13 @@ public sealed class SpeechDisplayTests
         });
     }
 
-    [Test]
-    public void FrameBufferClipsTextAndClearsPreviousFrame()
-    {
-        var frame = new RadioBonnetFrameBuffer();
-        frame.Render([new string('A', 30), "B", "C", "D", "E"]);
-        Assert.Multiple(() =>
-        {
-            Assert.That(frame.Pixels, Has.Length.EqualTo(512));
-            Assert.That(frame.Pixels[126], Is.Zero);
-            Assert.That(frame.Pixels[128], Is.EqualTo(0x7F));
-            Assert.That(frame.Pixels[384], Is.EqualTo(0x7F));
-        });
-
-        frame.Render([]);
-        Assert.That(frame.Pixels, Is.All.Zero);
-    }
-
-    [Test]
-    public void FrameBufferUsesQuestionMarkForUnsupportedCharacter()
-    {
-        var frame = new RadioBonnetFrameBuffer();
-        frame.Render(["\u2603"]);
-        Assert.That(frame.Pixels.Take(5), Is.EqualTo(RadioBonnetFont.Glyphs['?']));
-    }
-
     [TestCase(1)]
     [TestCase(3)]
     [TestCase(4095)]
     public async Task PcmReadsPreserveCompleteSamplesAcrossFragmentedReads(int fragmentSize)
     {
         var expected = Enumerable.Range(0, 5000).Select(index => (byte)(index % 256)).ToArray();
-        using var audio = new FragmentedAudioStream(expected, fragmentSize);
+        await using var audio = new FragmentedAudioStream(expected, fragmentSize);
         List<byte> received = [];
         await MicrophoneTranscriber.ReadPcmAsync(audio, (buffer, count) =>
         {

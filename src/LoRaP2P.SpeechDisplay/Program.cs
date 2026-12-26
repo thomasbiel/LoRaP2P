@@ -11,7 +11,7 @@ internal static class Program
     {
         CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture;
-        using var parser = new Parser(settings => settings.HelpWriter = System.Console.Out);
+        using var parser = new Parser(settings => settings.HelpWriter = Console.Out);
         var parsed = parser.ParseArguments<SpeechDisplayOptions>(args);
         return await parsed.MapResult(RunAsync, errors => Task.FromResult(
             errors.All(error => error is HelpRequestedError or VersionRequestedError) ? 0 : 2))
@@ -26,13 +26,13 @@ internal static class Program
             eventArgs.Cancel = true;
             cancellation.Cancel();
         };
-        System.Console.CancelKeyPress += cancelHandler;
+        Console.CancelKeyPress += cancelHandler;
         try
         {
             options.Validate();
             if (!OperatingSystem.IsLinux())
             {
-                System.Console.Error.WriteLine("Microphone capture requires Linux with ALSA/arecord.");
+                Console.Error.WriteLine("Microphone capture requires Linux with ALSA/arecord.");
                 return 1;
             }
 
@@ -43,19 +43,19 @@ internal static class Program
             downloadTimeout.CancelAfter(TimeSpan.FromMinutes(30));
             var models = new VoskModelStore(httpClient, VoskModelStore.UserModelsDirectory);
             var modelPath = await models.GetModelAsync(options.ModelPath, options.ModelUrl,
-                System.Console.Out, downloadTimeout.Token).ConfigureAwait(false);
+                Console.Out, downloadTimeout.Token).ConfigureAwait(false);
             using var model = new Model(modelPath);
             using var recognizer = new VoskRecognizer(model, MicrophoneTranscriber.SampleRate);
             using var display = options.NoDisplay ? null : new RadioBonnetDisplay();
             var buffer = new SpeechScrollBuffer();
             using var session = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
-            System.Console.WriteLine($"Microphone: {options.Device}; 16000 Hz, mono. Press Ctrl+C to stop.");
+            Console.WriteLine($"Microphone: {options.Device}; 16000 Hz, mono. Press Ctrl+C to stop.");
             var scrolling = ScrollAsync(buffer, display, options.ScrollMilliseconds, session.Token);
             var recording = MicrophoneTranscriber.RunAsync(options.Device, recognizer, text =>
             {
                 if (!string.IsNullOrWhiteSpace(text))
                 {
-                    System.Console.WriteLine(text);
+                    Console.WriteLine(text);
                     buffer.Append(text);
                 }
             }, session.Token);
@@ -82,23 +82,23 @@ internal static class Program
         catch (Exception exception) when (cancellation.IsCancellationRequested
             && exception is OperationCanceledException or IOException)
         {
-            if (!System.Console.IsOutputRedirected)
+            if (!Console.IsOutputRedirected)
             {
-                System.Console.Write("\r\u001b[2K");
+                Console.Write("\r\u001b[2K");
             }
 
-            System.Console.WriteLine("Speech display stopped by user.");
+            Console.WriteLine("Speech display stopped by user.");
             return 0;
         }
         catch (Exception exception)
         {
-            System.Console.Error.WriteLine($"Error: {exception.Message}");
-            System.Console.Error.WriteLine("Check the ALSA microphone, Vosk model/library architecture, and I2C/GPIO permissions.");
+            Console.Error.WriteLine($"Error: {exception.Message}");
+            Console.Error.WriteLine("Check the ALSA microphone, Vosk model/library architecture, and I2C/GPIO permissions.");
             return 1;
         }
         finally
         {
-            System.Console.CancelKeyPress -= cancelHandler;
+            Console.CancelKeyPress -= cancelHandler;
         }
     }
 

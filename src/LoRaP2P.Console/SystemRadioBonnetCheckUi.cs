@@ -4,29 +4,6 @@ using LoRaP2P.Display.RadioBonnet;
 
 namespace LoRaP2P.Console;
 
-[Flags]
-internal enum RadioBonnetButtons
-{
-    None = 0,
-    A = 1,
-    B = 2,
-    C = 4
-}
-
-internal interface IRadioBonnetCheckUi
-{
-    void ShowRadioStatus(bool detected);
-
-    RadioBonnetButtons ReadButtons();
-
-    void ShowButtons(RadioBonnetButtons buttons);
-}
-
-internal interface IRadioBonnetDisplay
-{
-    void ShowBroadcastMessage(string message);
-}
-
 internal sealed class SystemRadioBonnetCheckUi : IRadioBonnetCheckUi, IRadioBonnetDisplay, IDisposable
 {
     private const int ButtonAPin = 5;

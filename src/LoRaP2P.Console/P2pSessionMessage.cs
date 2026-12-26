@@ -44,7 +44,7 @@ internal sealed record P2pSessionMessage
         }
 
         var isBroadcastPeer = this.PeerNodeId == ushort.MaxValue;
-        if (this.PeerNodeId == 0 || (this.Direction == "broadcast") != isBroadcastPeer)
+        if (this.PeerNodeId == 0 || this.Direction == "broadcast" != isBroadcastPeer)
         {
             throw new InvalidDataException($"Invalid peer node ID {this.PeerNodeId}.");
         }

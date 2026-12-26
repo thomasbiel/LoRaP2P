@@ -16,6 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\LoRaP2P.Console\LoRaP2P.Console.csproj" />
     <ProjectReference Include="..\..\src\LoRaP2P.Protocol\LoRaP2P.Protocol.csproj" />
-    <ProjectReference Include="..\..\src\LoRaP2P.SpeechDisplay\LoRaP2P.SpeechDisplay.csproj" />
+    <ProjectReference Include="..\LoRaP2P.TestSupport\LoRaP2P.TestSupport.csproj" />
   </ItemGroup>
 </Project>

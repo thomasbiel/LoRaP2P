@@ -201,7 +201,7 @@ internal sealed class ConsoleCommandParserTests : IAsyncDisposable
         {
             Assert.That(outcome, Is.EqualTo(CommandOutcome.Continue));
             Assert.That(frame.Recipient, Is.EqualTo(new P2pAddress(new P2pNodeId(2))));
-            Assert.That(frame.GetPayload(), Is.EqualTo("hello peer"u8.ToArray()));
+            Assert.That(frame.GetPayload(), Is.EqualTo([.. "hello peer"u8]));
             Assert.That(this.output.ToString(), Does.Contain("ACK from peer 2"));
             Assert.That(this.output.ToString(), Does.Contain("not authenticated or encrypted"));
             Assert.That(Directory.GetFiles(this.sessionsPath, "*.jsonl"), Has.Length.EqualTo(1));

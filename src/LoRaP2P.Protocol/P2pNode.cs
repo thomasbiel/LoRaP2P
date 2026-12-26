@@ -205,7 +205,7 @@ public sealed class P2pNode : IDisposable
             return null;
         }
 
-        if ((frame.Recipient.Value != this.localNodeId.Value && !frame.Recipient.IsBroadcast) ||
+        if (frame.Recipient.Value != this.localNodeId.Value && !frame.Recipient.IsBroadcast ||
             frame.Sender == this.localNodeId)
         {
             this.statistics.ForeignFrameDropped();

@@ -11,7 +11,11 @@
   <Project Path="src/LoRaP2P.SpeechDisplay/LoRaP2P.SpeechDisplay.csproj" />
   <Folder Name="/tests/">
     <Project Path="tests/LoRaP2P.Radio.Rfm9x.Tests/LoRaP2P.Radio.Rfm9x.Tests.csproj" />
+    <Project Path="tests/LoRaP2P.Radio.Waveshare.Tests/LoRaP2P.Radio.Waveshare.Tests.csproj" />
     <Project Path="tests/LoRaP2P.Console.Tests/LoRaP2P.Console.Tests.csproj" />
+    <Project Path="tests/LoRaP2P.Display.RadioBonnet.Tests/LoRaP2P.Display.RadioBonnet.Tests.csproj" />
     <Project Path="tests/LoRaP2P.Protocol.Tests/LoRaP2P.Protocol.Tests.csproj" />
+    <Project Path="tests/LoRaP2P.SpeechDisplay.Tests/LoRaP2P.SpeechDisplay.Tests.csproj" />
+    <Project Path="tests/LoRaP2P.TestSupport/LoRaP2P.TestSupport.csproj" />
   </Folder>
 </Solution>
