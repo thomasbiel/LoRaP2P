@@ -4,6 +4,7 @@
   </Configurations>
   <Project Path="src/LoRaP2P.Console/LoRaP2P.Console.csproj" />
   <Project Path="src/LoRaP2P.Display.RadioBonnet/LoRaP2P.Display.RadioBonnet.csproj" />
+  <Project Path="src/LoRaP2P.Monitor/LoRaP2P.Monitor.csproj" />
   <Project Path="src/LoRaP2P.Protocol/LoRaP2P.Protocol.csproj" />
   <Project Path="src/LoRaP2P.Radio/LoRaP2P.Radio.csproj" />
   <Project Path="src/LoRaP2P.Radio.Rfm9x/LoRaP2P.Radio.Rfm9x.csproj" />
@@ -14,6 +15,7 @@
     <Project Path="tests/LoRaP2P.Radio.Waveshare.Tests/LoRaP2P.Radio.Waveshare.Tests.csproj" />
     <Project Path="tests/LoRaP2P.Console.Tests/LoRaP2P.Console.Tests.csproj" />
     <Project Path="tests/LoRaP2P.Display.RadioBonnet.Tests/LoRaP2P.Display.RadioBonnet.Tests.csproj" />
+    <Project Path="tests/LoRaP2P.Monitor.Tests/LoRaP2P.Monitor.Tests.csproj" />
     <Project Path="tests/LoRaP2P.Protocol.Tests/LoRaP2P.Protocol.Tests.csproj" />
     <Project Path="tests/LoRaP2P.SpeechDisplay.Tests/LoRaP2P.SpeechDisplay.Tests.csproj" />
     <Project Path="tests/LoRaP2P.TestSupport/LoRaP2P.TestSupport.csproj" />

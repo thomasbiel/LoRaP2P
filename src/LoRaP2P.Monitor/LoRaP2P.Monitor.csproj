@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LoRaP2P.Display.RadioBonnet\LoRaP2P.Display.RadioBonnet.csproj" />
+    <ProjectReference Include="..\LoRaP2P.Radio\LoRaP2P.Radio.csproj" />
+    <ProjectReference Include="..\LoRaP2P.Radio.Rfm9x\LoRaP2P.Radio.Rfm9x.csproj" />
+    <ProjectReference Include="..\LoRaP2P.Radio.Waveshare\LoRaP2P.Radio.Waveshare.csproj" />
+    <PackageReference Include="CommandLineParser" />
+    <InternalsVisibleTo Include="LoRaP2P.Monitor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </None>
+  </ItemGroup>
+</Project>

@@ -148,6 +148,24 @@ internal sealed class WaveshareRadioTests
     }
 
     [Test]
+    public async Task ConfigureCanChangeTheChannelAndAirRateWithoutSendingRadioData()
+    {
+        var uart = new FakeUart();
+        await using var radio = new WaveshareRadio(new WaveshareConfiguration(), uart, TimeProvider.System);
+        await radio.ConfigureAsync();
+
+        await radio.ConfigureAsync(19, 9_600);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(uart.Port.Writes, Has.Count.EqualTo(4));
+            Assert.That(uart.Port.Writes[2], Is.EqualTo(new byte[] { 0xC2, 0x00, 0x09, 0, 0, 0, 0x64, 0x03, 19, 0x90, 0, 0 }));
+            Assert.That(uart.Port.Writes[3], Is.EqualTo(new byte[] { 0xC1, 0x00, 0x07 }));
+            Assert.That(uart.ConfigurationMode, Is.False);
+        }
+    }
+
+    [Test]
     public async Task ConfigurationMismatchLeavesTransmissionDisabled()
     {
         var uart = new FakeUart();

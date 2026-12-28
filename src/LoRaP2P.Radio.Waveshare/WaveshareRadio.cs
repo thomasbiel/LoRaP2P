@@ -11,6 +11,7 @@ public sealed class WaveshareRadio : ILoraRadio
     private const byte ListenBeforeTalkEnabled = 0x10;
     private const byte PacketRssiEnabled = 0x80;
     private static readonly TimeSpan UartTimeout = TimeSpan.FromSeconds(2);
+    private static readonly int[] AirRates = [300, 1_200, 2_400, 4_800, 9_600, 19_200, 38_400, 62_500];
     private readonly IWaveshareUart uart;
     private readonly SemaphoreSlim operation = new(1, 1);
     private readonly WaveshareFraming framing = new();
@@ -21,6 +22,7 @@ public sealed class WaveshareRadio : ILoraRadio
     private byte[]? payloadAwaitingRssi;
     private long? lastTransmission;
     private TimeSpan transmitInterval;
+    private int airRateBitsPerSecond = WaveshareConfiguration.AirRateBitsPerSecond;
     private bool configured;
     private bool disposed;
 
@@ -37,6 +39,8 @@ public sealed class WaveshareRadio : ILoraRadio
     }
 
     public static TimeSpan MaximumListenBeforeTalkDelay { get; } = TimeSpan.FromSeconds(2);
+
+    public static ReadOnlySpan<int> SupportedAirRatesBitsPerSecond => AirRates;
 
     public WaveshareConfiguration Configuration { get; }
 
@@ -59,9 +63,17 @@ public sealed class WaveshareRadio : ILoraRadio
         this.ReadAtValueAsync("DEVTYPE", static ch => char.IsAsciiLetterOrDigit(ch) || ch == '-', cancellationToken);
 
     public Task ConfigureAsync(CancellationToken cancellationToken = default) =>
-        this.InConfigurationModeAsync(async token =>
+        this.ConfigureAsync(WaveshareConfiguration.DefaultChannel, WaveshareConfiguration.AirRateBitsPerSecond, cancellationToken);
+
+    public Task ConfigureAsync(byte channel, int airRateBitsPerSecond, CancellationToken cancellationToken = default)
+    {
+        _ = WaveshareConfiguration.GetFrequencyHertz(channel);
+        var airRate = SupportedAirRatesBitsPerSecond.IndexOf(airRateBitsPerSecond);
+        ArgumentOutOfRangeException.ThrowIfNegative(airRate, nameof(airRateBitsPerSecond));
+
+        return this.InConfigurationModeAsync(async token =>
         {
-            // UART 9600 8N1 with 2.4 kbps air rate, 240-byte packets, and transparent mode.
+            // UART 9600 8N1, 240-byte packets, and transparent mode.
             var mode = this.Configuration.PacketRssiEnabled
                 ? (byte)(ListenBeforeTalkEnabled | PacketRssiEnabled)
                 : ListenBeforeTalkEnabled;
@@ -70,9 +82,9 @@ public sealed class WaveshareRadio : ILoraRadio
                 (byte)(this.Configuration.Address >> 8),
                 (byte)this.Configuration.Address,
                 this.Configuration.NetworkId,
-                0x62,
+                (byte)(0x60 | airRate),
                 this.Configuration.PowerRegister,
-                WaveshareConfiguration.Channel,
+                channel,
                 mode,
                 (byte)(this.Configuration.EncryptionKey >> 8),
                 (byte)this.Configuration.EncryptionKey
@@ -90,8 +102,10 @@ public sealed class WaveshareRadio : ILoraRadio
                 throw new IOException("The Waveshare HAT profile readback did not match.");
             }
 
+            this.airRateBitsPerSecond = airRateBitsPerSecond;
             return true;
         }, cancellationToken, markConfigured: true);
+    }
 
     public async Task<IReadOnlyDictionary<byte, byte>> ReadRegistersAsync(
         byte address, int count, CancellationToken cancellationToken = default)
@@ -131,7 +145,7 @@ public sealed class WaveshareRadio : ILoraRadio
 
             // Budget conservatively for module framing, UART transfer, and RF overhead.
             // UART has no TX-done signal, so this budget is not reported as airtime.
-            var transmitBudget = 0.25 + 2.0 * wire.Length * 8 / WaveshareConfiguration.AirRateBitsPerSecond;
+            var transmitBudget = 0.25 + 2.0 * wire.Length * 8 / this.airRateBitsPerSecond;
             // LBT can defer the start of RF transmission after the UART write.
             this.transmitInterval = MaximumListenBeforeTalkDelay + TimeSpan.FromSeconds(100 * transmitBudget);
             try

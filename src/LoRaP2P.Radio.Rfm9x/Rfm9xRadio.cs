@@ -318,7 +318,7 @@ public sealed class Rfm9xRadio : IRfm9xRadio
         var modemConfig1 = (byte)(bandwidthBits | codingRateBits | (configuration.ImplicitHeader ? 0x01 : 0x00));
         var modemConfig2 = (byte)((int)configuration.SpreadingFactor << 4 | (configuration.PayloadCrcEnabled ? 0x04 : 0x00));
 
-        var modemConfig3 = (byte)(0x04 | (configuration.UseLowDataRateOptimization ? 0x08 : 0x00));
+        var modemConfig3 = (byte)(0x04 | (configuration.IsLowDataRateOptimizationEnabled() ? 0x08 : 0x00));
 
         this.transport.WriteByte((byte)Rfm9xRegister.ModemConfig1, modemConfig1);
         this.transport.WriteByte((byte)Rfm9xRegister.ModemConfig2, modemConfig2);

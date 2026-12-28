@@ -6,4 +6,6 @@ TestResults/
 *.user
 *.suo
 appsettings.local.json
+lora-capture.json
+lora-capture.json.lock
 .idea/

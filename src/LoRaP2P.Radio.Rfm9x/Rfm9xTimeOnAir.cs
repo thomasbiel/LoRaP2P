@@ -16,7 +16,7 @@ public static class Rfm9xTimeOnAir
             + (configuration.PayloadCrcEnabled ? 16 : 0)
             - (configuration.ImplicitHeader ? 20 : 0);
         
-        double denominator = 4 * (spreadingFactor - (configuration.UseLowDataRateOptimization ? 2 : 0));
+        double denominator = 4 * (spreadingFactor - (configuration.IsLowDataRateOptimizationEnabled() ? 2 : 0));
         var payloadSymbols = 8 + Math.Max(
             Math.Ceiling(numerator / denominator) * (int)configuration.CodingRate,
             0);

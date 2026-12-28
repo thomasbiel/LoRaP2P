@@ -160,6 +160,20 @@ The following commands MUST be available:
 
  A generic register-write function is intentionally not part of the normal CLI, to avoid accidental invalid radio configurations.
 
+### Separate LoRa monitor
+
+- `LoRaP2P.Monitor` cycles through configurable EU868 receive profiles on the
+  selected HAT. It keeps one profile active per receive window and sends no
+  radio packets or acknowledgements.
+- Each captured packet carries the UTC time at reception, the active profile,
+  the payload, and the available signal and CRC information.
+- The monitor appends captures to one JSON array across sessions and preserves
+  the previous file if an update fails.
+- The Adafruit Bonnet OLED displays three lines during the scan with the active
+  frequency, the most recent SNR, and the found and CRC-valid packet counts for
+  the current run. The monitor uses the shared `LoRaP2P.Display.RadioBonnet`
+  driver and supports headless operation through `--no-display`.
+
 ## 8. Nonfunctional requirements
 
 ### Separate speech CLI

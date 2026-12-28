@@ -301,6 +301,101 @@ Export can also run while the session is still being written.
 Wire format, architecture, operation, and tests are documented in
 [docs/p2p/README.md](docs/p2p/README.md).
 
+## Passive LoRa monitor
+
+`LoRaP2P.Monitor` receives on one HAT, cycles through the scan profiles, and
+stores the received packets in a single JSON array. It sends no radio packets
+or acknowledgements. Give the monitor exclusive access to the selected HAT.
+
+```powershell
+dotnet publish src/LoRaP2P.Monitor/LoRaP2P.Monitor.csproj `
+  --configuration Release `
+  --runtime linux-arm64 `
+  --self-contained true `
+  --output artifacts/monitor/linux-arm64
+```
+
+Copy the published folder to your Pi. Start the monitor there and stop it with
+Ctrl+C.
+
+```bash
+./LoRaP2P.Monitor --config appsettings.json --output lora-capture.json
+```
+
+Add `--once` to stop after one full pass and print the number of profiles visited.
+
+On the Adafruit Radio Bonnet, the OLED shows the active frequency, the last
+reported SNR, and the number of packets found followed by the number reported
+with a valid CRC. The counters cover the current run. The SNR stays visible
+through frequency changes and shows `--` until the first measurement. Enable
+I2C as described in the [Bonnet setup](#prepare-the-raspberry-pi-for-the-bonnet).
+Use `--no-display` for headless operation.
+
+The monitor ships with its own
+[`appsettings.json`](src/LoRaP2P.Monitor/appsettings.json). It loads the file
+next to the executable by default. The default capture path is
+`lora-capture.json` in the working directory. Each receive window adds its
+packets to the same file. Existing captures are kept when the monitor restarts.
+The `.lock` sidecar reserves the file for one monitor process while it is open.
+
+### Scan settings
+
+`DwellMilliseconds` sets the receive window per profile and defaults to 2000.
+The monitor listens to one profile at a time. A packet needs to arrive while
+its profile is active and finish within that window. Allow a longer window
+for long packets at slow modulation settings.
+
+- **Adafruit Radio Bonnet** uses `Hat` set to `AdafruitRadioBonnet`. The
+  default plan starts at 868.125 MHz and sweeps 863 to 870 MHz at 125 kHz
+  intervals. At each center frequency it visits SF7 through SF12, bandwidths
+  125, 250 and 500 kHz, sync words `0x34` and `0x12`, and both IQ polarities.
+  A default pass covers 4104 profiles and takes about 2 hours 17 minutes
+  of receive time. `Adafruit.FrequenciesHertz` can set an ordered list of
+  specific centers in place of `StartFrequencyHertz`, `EndFrequencyHertz` and
+  `FrequencyStepHertz`. `SpreadingFactors`, `Bandwidths`, `SyncWords` and
+  `IqInversions` select the values combined at every center. Set
+  `ScanAllSyncWords` to `true` to include all 256 sync words. The
+  `Adafruit.Radio` object holds the Bonnet pin settings and the settings shared
+  by every profile. The receive profiles use explicit LoRa headers.
+- **Waveshare SX1262** uses `Hat` set to `WaveshareSx1262` and the
+  [UART and jumper setup described above](#waveshare-sx1262-868m-lora-hat).
+  It starts at channel 18 and 2400 bps and covers channels 13 through 19
+  (863.125 through 869.125 MHz) at all eight documented air rates.
+  Set `Waveshare.Channels` or `Waveshare.AirRatesBitsPerSecond` to narrow the
+  scan. `Waveshare.Radio` sets the UART device and module configuration shared
+  by all profiles. The monitor records the packets the module delivers via the
+  Waveshare driver. [E22-900T22S register reference](https://99tech.com.au/mx-m/lora/lora-e22-900t22s_usermanual_v1.4.pdf#page=15)
+
+Each object records the Pi's UTC reception time, the complete active receive
+profile, and the payload as hex. Printable UTF-8 is also available in `text`.
+`crcValid`, `rssiDbm` and `snrDb` contain the measurements the selected driver
+reports. `null` indicates unavailable measurements or text. Packets that the
+driver flags with a failed CRC keep their raw bytes and CRC flag.
+
+```json
+{
+  "timestamp": "2026-12-26T13:30:00Z",
+  "profile": {
+    "hat": "AdafruitRadioBonnet",
+    "frequencyHertz": 868125000,
+    "spreadingFactor": 7,
+    "bandwidthHertz": 125000,
+    "codingRate": "FourOfFive",
+    "syncWord": 52,
+    "invertIq": false,
+    "preambleSymbols": 8,
+    "payloadCrcEnabled": true,
+    "implicitHeader": false,
+    "lowDataRateOptimize": false
+  },
+  "payloadHex": "48616C6C6F",
+  "text": "Hallo",
+  "crcValid": true,
+  "rssiDbm": -74,
+  "snrDb": 3.5
+}
+```
+
 ## Speech on the Bonnet Display
 
 The separate `LoRaP2P.SpeechDisplay` CLI tool captures an ALSA microphone,
@@ -338,6 +433,7 @@ and Linux system libraries are not part of the self-contained .NET output.
 src/LoRaP2P.Console/Commands    CommandLineParser verbs for the interactive console
 src/LoRaP2P.Console             Configuration and application composition
 src/LoRaP2P.Display.RadioBonnet Shared SSD1306 driver, font, and text layout
+src/LoRaP2P.Monitor             Passive radio profile scanning and JSON capture
 src/LoRaP2P.SpeechDisplay       ALSA microphone, Vosk, and scrolling OLED output
 src/LoRaP2P.Protocol             P2P frames, ACKs, retries, peers, and statistics
 src/LoRaP2P.Radio                Hardware-independent radio API and shared types
@@ -345,6 +441,7 @@ src/LoRaP2P.Radio.Rfm9x          SPI/GPIO transport and SX1276/RFM95 driver
 src/LoRaP2P.Radio.Waveshare      GPIO UART and SX1262 HAT driver
 tests/LoRaP2P.Console.Tests     Hardware-free command-processing tests
 tests/LoRaP2P.Display.RadioBonnet.Tests Hardware-free OLED layout and framebuffer tests
+tests/LoRaP2P.Monitor.Tests     Hardware-free scan and capture tests
 tests/LoRaP2P.Protocol.Tests    Hardware-free P2P protocol tests
 tests/LoRaP2P.Radio.Rfm9x.Tests Hardware-free radio-driver tests
 tests/LoRaP2P.Radio.Waveshare.Tests Hardware-free Waveshare driver and adapter tests

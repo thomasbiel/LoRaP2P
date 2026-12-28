@@ -38,7 +38,7 @@ public sealed record RadioConfiguration
 
     internal double SymbolDurationSeconds => Math.Pow(2, (int)this.SpreadingFactor) / (int)this.Bandwidth;
 
-    internal bool UseLowDataRateOptimization => this.LowDataRateOptimize || this.SymbolDurationSeconds > 0.016;
+    public bool IsLowDataRateOptimizationEnabled() => this.LowDataRateOptimize || this.SymbolDurationSeconds > 0.016;
 
     public void Validate()
     {
